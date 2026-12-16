@@ -1,0 +1,21 @@
+import { z } from 'zod';
+import { MAX_CENTS } from './money';
+export const id = z.string().min(1).max(100);
+export const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{1,49}$/);
+export const name = z.string().trim().min(1).max(100);
+export const money = z.number().int().min(0).max(MAX_CENTS);
+export const orderInput = z.object({ requestKey: z.string().uuid(), mode: z.enum(['TABLE', 'TAKEOUT']), tableToken: z.string().uuid().optional(), alias: z.string().trim().max(100).default(''), items: z.array(z.object({ productId: id, quantity: z.number().int().min(1).max(99), note: z.string().trim().max(300).default('') })).min(1).max(100) }).strict().superRefine((v, ctx) => { if (v.mode === 'TABLE' && !v.tableToken)
+    ctx.addIssue({ code: 'custom', message: 'Mesa requerida' }); if (v.mode === 'TAKEOUT' && !v.alias)
+    ctx.addIssue({ code: 'custom', message: 'Escribe un nombre para llevar' }); });
+export const payInput = z.object({ accountId: id, method: z.enum(['CASH', 'CARD', 'TRANSFER']), received: money.optional(), expectedTotal: money.optional() }).strict();
+export const reason = z.string().trim().min(5).max(300);
+export const role = z.enum(['ADMIN', 'KITCHEN', 'CASHIER']);
+export const currency = z.enum(['MXN', 'USD', 'EUR', 'CAD', 'BRL', 'COP', 'ARS', 'PEN', 'GBP']);
+export const assetPath = z.string().regex(/^\/api\/media\/[a-zA-Z0-9_-]+$/);
+export const adminInput = z.discriminatedUnion('type', [
+    z.object({ type: z.literal('business'), name, color: z.string().regex(/^#[0-9a-fA-F]{6}$/), currency, logo: assetPath.nullable() }),
+    z.object({ type: z.literal('category'), id: id.optional(), name, position: z.number().int().min(0).max(999), active: z.boolean() }),
+    z.object({ type: z.literal('table'), id: id.optional(), name, active: z.boolean() }),
+    z.object({ type: z.literal('product'), id: id.optional(), categoryId: id, name, description: z.string().trim().max(2000), price: money, available: z.boolean(), photos: z.array(assetPath).max(8), video: assetPath.nullable() }),
+    z.object({ type: z.literal('user'), id: id.optional(), name, email: z.string().email().max(254).transform(v => v.toLowerCase()), role, active: z.boolean(), password: z.string().min(10).max(128).optional() })
+]);

@@ -1,0 +1,54 @@
+
+> asit-gastro@0.1.0 test:unit
+> node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/money.test.ts
+
+TAP version 13
+# (node:983) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///mnt/data/asit-gastro/tests/money.test.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /mnt/data/asit-gastro/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 245 en efectivo con 300 devuelve 55
+ok 1 - 245 en efectivo con 300 devuelve 55
+  ---
+  duration_ms: 2.066413
+  type: 'test'
+  ...
+# Subtest: rechaza importes inválidos, negativos e insuficientes
+ok 2 - rechaza importes inválidos, negativos e insuficientes
+  ---
+  duration_ms: 0.656997
+  type: 'test'
+  ...
+# Subtest: sumas enteras y precio por cantidad
+ok 3 - sumas enteras y precio por cantidad
+  ---
+  duration_ms: 0.310812
+  type: 'test'
+  ...
+# Subtest: terminal y transferencia registran total exacto sin cambio
+ok 4 - terminal y transferencia registran total exacto sin cambio
+  ---
+  duration_ms: 1.315347
+  type: 'test'
+  ...
+# Subtest: cierre distingue medios y excluye cobros anulados
+ok 5 - cierre distingue medios y excluye cobros anulados
+  ---
+  duration_ms: 0.239737
+  type: 'test'
+  ...
+# Subtest: contraseñas saladas y verificadas
+ok 6 - contraseñas saladas y verificadas
+  ---
+  duration_ms: 265.611634
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 421.819746

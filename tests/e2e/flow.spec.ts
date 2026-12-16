@@ -1,0 +1,81 @@
+import { test, expect, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { db } from '../../lib/db';
+import { hashPassword } from '../../lib/password';
+async function login(page: Page, slug: string, email: string) { await page.goto('/login'); await page.getByLabel('Identificador del negocio').fill(slug); await page.getByLabel('Correo electrónico').fill(email); await page.getByLabel('Contraseña').fill('TestGastro2026!'); await page.getByRole('button', { name: 'Entrar', exact: true }).click(); await expect(page).toHaveURL(/\/panel/); }
+test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, baseURL }) => { const slug = `e2e-${randomUUID().slice(0, 8)}`; const t = await db.tenant.create({ data: { slug, name: 'Restaurante prueba', tables: { create: { name: 'Mesa 01' } }, users: { create: [{ name: 'Cocina', email: 'cocina@test.test', passwordHash: hashPassword('TestGastro2026!'), role: 'KITCHEN' }, { name: 'Caja', email: 'caja@test.test', passwordHash: hashPassword('TestGastro2026!'), role: 'CASHIER' }] } }, include: { tables: true } }); const c = await db.category.create({ data: { tenantId: t.id, name: 'Platos' } }); await db.product.createMany({ data: [{ tenantId: t.id, categoryId: c.id, name: 'Plato A', price: 12000 }, { tenantId: t.id, categoryId: c.id, name: 'Plato B', price: 12500 }] }); const options = test.info().project.use; const customer = await browser.newContext({ baseURL, viewport: options.viewport, isMobile: options.isMobile, hasTouch: options.hasTouch }); const kitchen = await browser.newContext({ baseURL, viewport: options.viewport, isMobile: options.isMobile, hasTouch: options.hasTouch }); const cash = await browser.newContext({ baseURL, viewport: options.viewport, isMobile: options.isMobile, hasTouch: options.hasTouch }); try {
+    const p = await customer.newPage();
+    const k = await kitchen.newPage();
+    const x = await cash.newPage();
+    await login(k, slug, 'cocina@test.test');
+    await login(x, slug, 'caja@test.test');
+    await p.goto(`/m/${slug}?table=${t.tables[0].qrToken}`);
+    for (const product of ['Plato A', 'Plato B']) {
+        await p.locator('article').filter({ hasText: product }).getByRole('button', { name: 'Ver y agregar' }).click();
+        await p.getByRole('button', { name: 'Agregar al pedido' }).click();
+        await p.getByRole('button', { name: /Mi pedido ·/ }).click();
+        await p.getByRole('button', { name: 'Enviar orden' }).click();
+        await expect(p.getByText('Tu pedido fue recibido.')).toBeVisible();
+        await p.getByRole('button', { name: 'Cerrar ventana' }).click();
+    }
+    await expect(k.getByRole('button', { name: /#1.*Mesa 01/ })).toBeVisible({ timeout: 15000 });
+    for (const folio of [1, 2]) {
+        await k.getByRole('button', { name: new RegExp(`#${folio}.*Mesa 01`) }).click();
+        await k.getByRole('button', { name: 'Iniciar preparación' }).click();
+        if ((options.viewport?.width || 1000) <= 700)
+            await k.getByRole('button', { name: /En preparación \(/ }).click();
+        await k.getByRole('button', { name: new RegExp(`#${folio}.*Mesa 01`) }).click();
+        await k.getByRole('button', { name: 'Orden lista' }).click();
+        if ((options.viewport?.width || 1000) <= 700)
+            await k.getByRole('button', { name: /Nueva \(/ }).click();
+    }
+    await x.getByLabel('Fondo inicial').fill('100');
+    await x.getByRole('button', { name: 'Abrir turno' }).click();
+    await expect(x.getByRole('button', { name: /Lista para cobrar.*Mesa 01/ })).toBeVisible({ timeout: 15000 });
+    await x.getByRole('button', { name: /Lista para cobrar.*Mesa 01/ }).click();
+    await x.getByLabel('Monto recibido').fill('300');
+    await expect(x.getByText(/55\.00/)).toBeVisible();
+    await x.getByRole('button', { name: 'Confirmar cobro' }).click();
+    await expect(x.getByRole('heading', { name: 'Comprobante de venta' })).toBeVisible();
+    await x.getByRole('button', { name: 'Cerrar ventana' }).click();
+    await x.getByLabel('Efectivo contado').fill('345');
+    await x.getByRole('button', { name: 'Cerrar turno' }).click();
+    await expect(x.getByRole('heading', { name: 'Cierre de caja' })).toBeVisible();
+    await expect(x.getByText(/Diferencia:.*0\.00/)).toBeVisible();
+    await expect(x.getByText('No hay cuentas activas que coincidan.')).toBeVisible();
+}
+finally {
+    await Promise.all([customer.close(), kitchen.close(), cash.close()]);
+    await db.$transaction(async (tx) => { await tx.payment.deleteMany({ where: { tenantId: t.id } }); await tx.shift.deleteMany({ where: { tenantId: t.id } }); await tx.orderItem.deleteMany({ where: { order: { tenantId: t.id } } }); await tx.order.deleteMany({ where: { tenantId: t.id } }); await tx.account.deleteMany({ where: { tenantId: t.id } }); await tx.product.deleteMany({ where: { tenantId: t.id } }); await tx.category.deleteMany({ where: { tenantId: t.id } }); await tx.diningTable.deleteMany({ where: { tenantId: t.id } }); await tx.user.deleteMany({ where: { tenantId: t.id } }); await tx.tenant.delete({ where: { id: t.id } }); });
+} });
+test('QR real, pedido para llevar con respuesta perdida y aislamiento HTTP', async ({ browser, baseURL }) => { const slug = `e2e-${randomUUID().slice(0, 8)}`, otherSlug = `e2e-${randomUUID().slice(0, 8)}`; const make = async (s: string) => db.tenant.create({ data: { slug: s, name: s, users: { create: { name: 'Admin', email: 'admin@test.test', passwordHash: hashPassword('TestGastro2026!'), role: 'ADMIN' } }, tables: { create: { name: 'Mesa 01' } } }, include: { tables: true } }); const t = await make(slug), other = await make(otherSlug); const c = await db.category.create({ data: { tenantId: t.id, name: 'Platos' } }); await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Taco', price: 6500 } }); const o = test.info().project.use; const customer = await browser.newContext({ baseURL, viewport: o.viewport, isMobile: o.isMobile, hasTouch: o.hasTouch }); const staff = await browser.newContext({ baseURL, viewport: o.viewport, isMobile: o.isMobile, hasTouch: o.hasTouch }); try {
+    const p = await customer.newPage(), a = await staff.newPage();
+    await login(a, slug, 'admin@test.test');
+    const ownQr = await a.request.get(`/api/admin/qr/${t.tables[0].id}`);
+    expect(ownQr.ok()).toBeTruthy();
+    expect(ownQr.headers()['content-type']).toContain('image/png');
+    expect((await a.request.get(`/api/admin/qr/${other.tables[0].id}`)).status()).toBe(404);
+    await p.goto(`/m/${slug}`);
+    await p.getByRole('button', { name: 'Ver y agregar' }).click();
+    await p.getByRole('button', { name: 'Agregar al pedido' }).click();
+    await p.getByRole('button', { name: /Mi pedido ·/ }).click();
+    await p.getByLabel('Nombre para recoger').fill('Ana');
+    await p.route(`**/api/public/${slug}/orders`, async (route) => { const r = await route.fetch(); expect(r.status()).toBe(201); await route.abort(); }, { times: 1 });
+    await p.getByRole('button', { name: 'Enviar orden' }).click();
+    await expect(p.getByRole('button', { name: 'Reintentar pedido' })).toBeVisible();
+    await p.reload();
+    await p.getByRole('button', { name: /Mi pedido ·/ }).click();
+    await p.getByRole('button', { name: 'Reintentar pedido' }).click();
+    await expect(p.getByText('Tu pedido fue recibido.')).toBeVisible();
+    const rows = await db.order.findMany({ where: { tenantId: t.id }, include: { account: true } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].account.reference).toBe('Ana');
+    expect((await p.request.get(`/api/public/${otherSlug}/status/${rows[0].statusToken}`)).status()).toBe(404);
+    expect((await p.request.get('/api/accounts')).status()).toBe(401);
+    expect((await p.request.get(`/api/public/${slug}/status/${rows[0].statusToken}`)).ok()).toBeTruthy();
+}
+finally {
+    await Promise.all([customer.close(), staff.close()]);
+    for (const tenantId of [t.id, other.id])
+        await db.$transaction(async (tx) => { await tx.orderItem.deleteMany({ where: { order: { tenantId } } }); await tx.order.deleteMany({ where: { tenantId } }); await tx.account.deleteMany({ where: { tenantId } }); await tx.product.deleteMany({ where: { tenantId } }); await tx.category.deleteMany({ where: { tenantId } }); await tx.diningTable.deleteMany({ where: { tenantId } }); await tx.user.deleteMany({ where: { tenantId } }); await tx.tenant.delete({ where: { id: tenantId } }); });
+} });

@@ -1,0 +1,209 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+enum Role {
+  ADMIN
+  KITCHEN
+  CASHIER
+}
+enum OrderState {
+  NEW
+  PREPARING
+  READY
+  CANCELLED
+}
+enum AccountState {
+  OPEN
+  PAID
+  CANCELLED
+}
+enum Mode {
+  TABLE
+  TAKEOUT
+}
+enum Method {
+  CASH
+  CARD
+  TRANSFER
+}
+model Tenant {
+  id String @id @default(cuid())
+  slug String @unique
+  name String
+  logo String?
+  color String @default("#125C52")
+  currency String @default("MXN")
+  nextFolio Int @default(1)
+  users User[]
+  tables DiningTable[]
+  categories Category[]
+  products Product[]
+  accounts Account[]
+  orders Order[]
+  shifts Shift[]
+  payments Payment[]
+  audits Audit[]
+  assets Asset[]
+  createdAt DateTime @default(now())
+}
+model User {
+  id String @id @default(cuid())
+  tenantId String
+  tenant Tenant @relation(fields:[tenantId],references:[id])
+  email String
+  name String
+  passwordHash String
+  role Role
+  active Boolean @default(true)
+  shifts Shift[]
+  payments Payment[]
+  audits Audit[]
+  @@unique([tenantId,email])
+  @@index([tenantId])
+}
+model DiningTable {
+  id String @id @default(cuid())
+  tenantId String
+  tenant Tenant @relation(fields:[tenantId],references:[id])
+  name String
+  qrToken String @unique @default(uuid())
+  active Boolean @default(true)
+  accounts Account[]
+  @@unique([tenantId,name])
+  @@index([tenantId])
+}
+model Category {
+  id String @id @default(cuid())
+  tenantId String
+  tenant Tenant @relation(fields:[tenantId],references:[id])
+  name String
+  position Int @default(0)
+  active Boolean @default(true)
+  products Product[]
+  @@unique([tenantId,name])
+}
+model Product {
+  id String @id @default(cuid())
+  tenantId String
+  tenant Tenant @relation(fields:[tenantId],references:[id])
+  categoryId String
+  category Category @relation(fields:[categoryId],references:[id])
+  name String
+  description String @default("")
+  price Int
+  available Boolean @default(true)
+  photos String[] @default([])
+  video String?
+  items OrderItem[]
+  @@index([tenantId,categoryId])
+}
+model Account {
+  id String @id @default(cuid())
+  tenantId String
+  tenant Tenant @relation(fields:[tenantId],references:[id])
+  tableId String?
+  table DiningTable? @relation(fields:[tableId],references:[id])
+  reference String
+  mode Mode
+  state AccountState @default(OPEN)
+  currency String
+  createdAt DateTime @default(now())
+  closedAt DateTime?
+  orders Order[]
+  payment Payment?
+  @@index([tenantId,state])
+}
+model Order {
+  id String @id @default(cuid())
+  tenantId String
+  tenant Tenant @relation(fields:[tenantId],references:[id])
+  accountId String
+  account Account @relation(fields:[accountId],references:[id])
+  folio Int
+  alias String?
+  state OrderState @default(NEW)
+  requestKey String
+  requestHash String
+  statusToken String @unique @default(uuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  items OrderItem[]
+  @@unique([tenantId,folio])
+  @@unique([tenantId,requestKey])
+  @@index([tenantId,state,createdAt])
+}
+model OrderItem {
+  id String @id @default(cuid())
+  orderId String
+  order Order @relation(fields:[orderId],references:[id])
+  productId String
+  product Product @relation(fields:[productId],references:[id])
+  name String
+  unitPrice Int
+  quantity Int
+  note String @default("")
+}
+model Shift {
+  id String @id @default(cuid())
+  tenantId String
+  tenant Tenant @relation(fields:[tenantId],references:[id])
+  userId String
+  user User @relation(fields:[userId],references:[id])
+  currency String
+  opening Int
+  counted Int?
+  expected Int?
+  difference Int?
+  cashTotal Int?
+  cardTotal Int?
+  transferTotal Int?
+  openedAt DateTime @default(now())
+  closedAt DateTime?
+  payments Payment[]
+  @@index([tenantId,userId,closedAt])
+}
+model Payment {
+  id String @id @default(cuid())
+  tenantId String
+  tenant Tenant @relation(fields:[tenantId],references:[id])
+  accountId String @unique
+  account Account @relation(fields:[accountId],references:[id])
+  shiftId String
+  shift Shift @relation(fields:[shiftId],references:[id])
+  userId String
+  user User @relation(fields:[userId],references:[id])
+  method Method
+  total Int
+  received Int
+  change Int
+  currency String
+  createdAt DateTime @default(now())
+  voidedAt DateTime?
+  @@index([tenantId,createdAt])
+}
+model Audit {
+  id String @id @default(cuid())
+  tenantId String
+  tenant Tenant @relation(fields:[tenantId],references:[id])
+  userId String
+  user User @relation(fields:[userId],references:[id])
+  action String
+  targetId String
+  reason String
+  createdAt DateTime @default(now())
+  @@index([tenantId,createdAt])
+}
+model Asset {
+  id String @id @default(cuid())
+  tenantId String
+  tenant Tenant @relation(fields:[tenantId],references:[id])
+  key String @unique
+  mime String
+  size Int
+  createdAt DateTime @default(now())
+  @@index([tenantId])
+}

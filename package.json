@@ -1,0 +1,51 @@
+{
+  "name": "asit-gastro",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.12 <23"
+  },
+  "packageManager": "npm@10.9.2",
+  "scripts": {
+    "dev": "next dev -H 0.0.0.0",
+    "build": "prisma generate && next build",
+    "start": "next start -H 0.0.0.0",
+    "postinstall": "prisma generate",
+    "lint": "eslint app components lib scripts tests --max-warnings=0",
+    "typecheck": "next typegen && tsc --noEmit",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "node --env-file-if-exists=.env --import tsx prisma/seed.ts",
+    "tenant:create": "node --env-file-if-exists=.env --import tsx scripts/create-tenant.ts",
+    "test:unit": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/money.test.ts",
+    "test:integration": "node --env-file-if-exists=.env --import tsx --test tests/integration.test.ts",
+    "test:e2e": "node --env-file-if-exists=.env ./node_modules/@playwright/test/cli.js test",
+    "storage:init": "node --env-file-if-exists=.env --import tsx scripts/init-storage.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.922.0",
+    "@prisma/client": "6.19.0",
+    "next": "15.5.24",
+    "next-auth": "4.24.15",
+    "qrcode": "1.5.4",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "zod": "3.25.76",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "3.3.1",
+    "@playwright/test": "1.56.1",
+    "@types/node": "22.18.12",
+    "@types/qrcode": "1.5.5",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "autoprefixer": "10.4.21",
+    "eslint": "9.39.1",
+    "eslint-config-next": "15.5.24",
+    "postcss": "8.5.6",
+    "prisma": "6.19.0",
+    "tailwindcss": "3.4.19",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  }
+}

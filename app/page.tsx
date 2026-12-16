@@ -1,0 +1,2 @@
+import Link from 'next/link';
+export default function Home() { return <main className="shell stack" style={{ maxWidth: 680, paddingTop: 70 }}><div className="eyebrow">ASIT / GASTRO</div><h1>Todo tu restaurante, conectado.</h1><p className="muted">Menú digital, cocina y caja. Accede al espacio de tu negocio o escanea el QR de tu mesa.</p><div className="card stack"><h2>Personal del restaurante</h2><Link className="btn primary" href="/login">Iniciar sesión</Link></div><p className="muted">Para comensales: abre el enlace del QR de tu restaurante.</p></main>; }
