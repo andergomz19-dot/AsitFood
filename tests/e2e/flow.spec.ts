@@ -8,6 +8,10 @@ test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, 
     const k = await kitchen.newPage();
     const x = await cash.newPage();
     await login(k, slug, 'cocina@test.test');
+    await expect(k.getByRole('region',{name:'Indicadores de cocina'})).toBeVisible();
+    await k.getByRole('button',{name:'Solo retrasadas'}).click();
+    await expect(k.getByRole('button',{name:'Solo retrasadas'})).toHaveAttribute('aria-pressed','true');
+    await k.getByRole('button',{name:'Solo retrasadas'}).click();
     await login(x, slug, 'caja@test.test');
     const board=x.getByRole('region',{name:'Tablero de mesas'});
     await expect(board.getByRole('button',{name:/Libre.*Mesa 01/})).toBeVisible();

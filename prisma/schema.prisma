@@ -135,10 +135,13 @@ model Order {
   statusToken String @unique @default(uuid())
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  preparingAt DateTime?
+  readyAt DateTime?
   items OrderItem[]
   @@unique([tenantId,folio])
   @@unique([tenantId,requestKey])
   @@index([tenantId,state,createdAt])
+  @@index([tenantId,readyAt])
 }
 model OrderItem {
   id String @id @default(cuid())

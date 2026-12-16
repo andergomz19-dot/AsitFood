@@ -59,6 +59,7 @@ async function handle(req: Request, { params }: {
             return json(a);
         if (!post && route === 'kitchen')
             return json(await ops.kitchenOrders(a));
+        if (!post && route === 'kitchen/metrics') return json(await ops.kitchenMetrics(a));
         if (post && route === 'kitchen/state') {
             const v = z.object({ id, state: z.enum(['PREPARING', 'READY']) }).parse(await req.json());
             return json(await ops.advanceOrder(a, v.id, v.state));

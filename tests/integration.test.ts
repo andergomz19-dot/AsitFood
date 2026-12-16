@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { db } from '../lib/db';
-import { createOrder, advanceOrder, pay, openShift, closeShift, adminSave, accounts, kitchenOrders, sales, suggestedSales, cancel, type Actor } from '../lib/operations';
+import { createOrder, advanceOrder, pay, openShift, closeShift, adminSave, accounts, kitchenOrders, kitchenMetrics, sales, suggestedSales, cancel, type Actor } from '../lib/operations';
 import { hashPassword } from '../lib/password';
 async function fixture() { const slug = `test-${randomUUID().slice(0, 8)}`; const t = await db.tenant.create({ data: { slug, name: slug, users: { create: [{ name: 'Admin', email: 'a@test.test', passwordHash: hashPassword('test-password'), role: 'ADMIN' }, { name: 'Caja', email: 'c@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Caja 2', email: 'c2@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Cocina', email: 'k@test.test', passwordHash: hashPassword('test-password'), role: 'KITCHEN' }] }, tables: { create: { name: 'Mesa 01' } } }, include: { users: true, tables: true } }); const c = await db.category.create({ data: { tenantId: t.id, name: 'Comida' } }); const p = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Plato', price: 12000 } }); const q = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Postre', price: 12500 } }); const a = (email: string): Actor => { const u = t.users.find(x => x.email === email)!; return { id: u.id, tenantId: t.id, role: u.role }; }; return { t, c, p, q, table: t.tables[0], admin: a('a@test.test'), cash: a('c@test.test'), cash2: a('c2@test.test'), kitchen: a('k@test.test') }; }
 const ids: string[] = [];
@@ -50,4 +50,19 @@ test('venta sugerida: relaciones por negocio, atribución histórica, cobro y an
     await assert.rejects(()=>suggestedSales(f.kitchen,from,to),/denegado/);
     await cancel(f.admin,'payment',payment.id,'Anulación de prueba');
     assert.deepEqual(await suggestedSales(f.admin,from,to),[]);
+});
+
+test('SMART KITCHEN: timestamps persistentes, métricas y aislamiento',async()=>{
+ const a=await setup(),b=await setup();const r=await createOrder(a.t.id,tableOrder(a,a.p.id));
+ const order=await db.order.findFirstOrThrow({where:{tenantId:a.t.id,folio:r.folio}});
+ await advanceOrder(a.kitchen,order.id,'PREPARING');
+ const start=await db.order.findUniqueOrThrow({where:{id:order.id}});assert(start.preparingAt);assert.equal(start.readyAt,null);
+ await advanceOrder(a.kitchen,order.id,'PREPARING');
+ assert.deepEqual((await db.order.findUniqueOrThrow({where:{id:order.id}})).preparingAt,start.preparingAt);
+ await advanceOrder(a.kitchen,order.id,'READY');
+ const done=await db.order.findUniqueOrThrow({where:{id:order.id}});assert(done.readyAt);assert(done.readyAt>=start.preparingAt);
+ assert.equal((await kitchenMetrics(a.kitchen)).completed,1);assert.equal((await kitchenMetrics(a.kitchen)).measured,1);
+ assert.equal((await kitchenMetrics(b.admin)).completed,0);await assert.rejects(()=>kitchenMetrics(a.cash),/denegado/);
+ await openShift(a.cash,0);await pay(a.cash,{accountId:order.accountId,method:'CARD'});
+ assert.equal((await kitchenMetrics(a.kitchen)).completed,1);assert.equal((await kitchenOrders(a.kitchen)).length,0);
 });

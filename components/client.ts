@@ -68,6 +68,8 @@ export type Order = {
     alias: string | null;
     state: State;
     createdAt: string;
+    preparingAt?: string | null;
+    readyAt?: string | null;
     items: Item[];
     account: {
         reference: string;
