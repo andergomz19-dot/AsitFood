@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {db} from './db';
 import {AppError,requireThat} from './errors';
 import {locked,permit,type Actor} from './operations';
 import {id,assetPath} from './validation';
@@ -19,12 +20,12 @@ export async function requestStudio(kind:'description'|'promotion'|'image',p:Pro
  try{return textSchema.parse(JSON.parse(output));}catch{throw new AppError(422,'Propuesta no válida');}
 }
 const daily=(image:boolean)=>Number(image?process.env.STUDIO_IMAGE_DAILY_LIMIT||2:process.env.STUDIO_TEXT_DAILY_LIMIT||10);
-export async function studioStatus(a:Actor){permit(a,['ADMIN']);return {configured:!!process.env.OPENAI_API_KEY,imagesEnabled:process.env.STUDIO_IMAGES_ENABLED==='true',textLimit:daily(false),imageLimit:daily(true)};}
+export async function studioStatus(a:Actor){permit(a,['ADMIN']);const t=await db.tenant.findUniqueOrThrow({where:{id:a.tenantId},select:{allowAI:true}});return {configured:t.allowAI&&!!process.env.OPENAI_API_KEY,imagesEnabled:t.allowAI&&process.env.STUDIO_IMAGES_ENABLED==='true',textLimit:daily(false),imageLimit:daily(true)};}
 export async function generateStudio(a:Actor,raw:unknown){
  permit(a,['ADMIN']);const input=actionSchema.parse(raw);const key=process.env.OPENAI_API_KEY;requireThat(key,'El servicio de IA aún no está configurado',503);
  const image=input.kind==='image';requireThat(!image||process.env.STUDIO_IMAGES_ENABLED==='true','La generación de imágenes está desactivada',403);
  const p=await locked(a.tenantId,async tx=>{
-  const product=await tx.product.findFirst({where:{id:input.productId,tenantId:a.tenantId},include:{category:true,tenant:{select:{currency:true}}}});requireThat(product,'Producto no encontrado',404);
+  const product=await tx.product.findFirst({where:{id:input.productId,tenantId:a.tenantId},include:{category:true,tenant:{select:{currency:true,allowAI:true}}}});requireThat(product,'Producto no encontrado',404);requireThat(product.tenant.allowAI,'IA no incluida en tu licencia',403);
   const day=new Date();day.setUTCHours(0,0,0,0);const limit=daily(image);requireThat(Number.isInteger(limit)&&limit>=1&&limit<=100,'Límite de IA inválido',503);
   const action=image?'STUDIO_IMAGE_ATTEMPT':'STUDIO_TEXT_ATTEMPT';requireThat(await tx.audit.count({where:{tenantId:a.tenantId,action,createdAt:{gte:day}}})<limit,'Alcanzaste el límite diario',429);
   await tx.audit.create({data:{tenantId:a.tenantId,userId:a.id,action,targetId:product.id,reason:'Generación solicitada por administrador'}});

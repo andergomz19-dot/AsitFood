@@ -1,0 +1,4 @@
+ALTER TABLE "Tenant" ADD COLUMN "suspendedAt" TIMESTAMP(3), ADD COLUMN "commercialPlan" TEXT NOT NULL DEFAULT 'DEMO', ADD COLUMN "licenseUntil" TIMESTAMP(3), ADD COLUMN "allowBusiness" BOOLEAN NOT NULL DEFAULT true, ADD COLUMN "allowLoyalty" BOOLEAN NOT NULL DEFAULT true, ADD COLUMN "allowAI" BOOLEAN NOT NULL DEFAULT true;
+CREATE TABLE "MasterOperator" ("id" TEXT PRIMARY KEY,"email" TEXT NOT NULL UNIQUE,"name" TEXT NOT NULL,"passwordHash" TEXT NOT NULL,"active" BOOLEAN NOT NULL DEFAULT true,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE "MasterAudit" ("id" TEXT PRIMARY KEY,"operatorId" TEXT NOT NULL REFERENCES "MasterOperator"("id"),"tenantId" TEXT NOT NULL,"action" TEXT NOT NULL,"detail" TEXT NOT NULL,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX "MasterAudit_tenantId_createdAt_idx" ON "MasterAudit"("tenantId","createdAt");

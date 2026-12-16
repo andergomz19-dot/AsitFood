@@ -16,8 +16,8 @@ export type Tx = Prisma.TransactionClient;
 export function permit(actor: Actor, roles: Role[]) { requireThat(roles.includes(actor.role), 'Acceso denegado', 403); }
 // Serialize business mutations per tenant. PostgreSQL READ COMMITTED + row lock protects account lifecycle and cash operations across processes.
 export async function locked<T>(tenantId: string, fn: (tx: Tx) => Promise<T>, actor?: Actor): Promise<T> { return db.$transaction(async (tx) => { const row = await tx.$queryRaw<{
-    id: string;
-}[]> `SELECT id FROM "Tenant" WHERE id=${tenantId} FOR UPDATE`; requireThat(row.length, 'Negocio no encontrado', 404); if (actor) {
+    id: string; suspendedAt: Date | null;
+}[]> `SELECT id, "suspendedAt" FROM "Tenant" WHERE id=${tenantId} FOR UPDATE`; requireThat(row.length, 'Negocio no encontrado', 404); requireThat(!row[0].suspendedAt,'Negocio suspendido',403); if (actor) {
     const current = await tx.user.findFirst({ where: { id: actor.id, tenantId, active: true } });
     requireThat(current && current.role === actor.role, 'Sesión o permiso inválido', 403);
 } return fn(tx); }, { maxWait: 10000, timeout: 20000 }); }

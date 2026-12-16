@@ -117,6 +117,7 @@ test('QR real, pedido para llevar con respuesta perdida y aislamiento HTTP', asy
     await a.getByRole('button',{name:'Inicio guiado',exact:true}).click();
     await expect(a.getByText('1/7',{exact:true})).toBeVisible();
     await expect(a.getByRole('heading',{name:'Crea tu menú',exact:true})).toBeVisible();
+    expect((await a.request.get('/api/master/control')).status()).toBe(403);
     const ownQr = await a.request.get(`/api/admin/qr/${t.tables[0].id}`);
     expect(ownQr.ok()).toBeTruthy();
     expect(ownQr.headers()['content-type']).toContain('image/png');

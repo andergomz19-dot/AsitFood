@@ -3,7 +3,8 @@ import { Prisma } from '@prisma/client';
 import { ZodError, z } from 'zod';
 import QRCode from 'qrcode';
 import { db } from '@/lib/db';
-import { actor, limit } from '@/lib/auth';
+import { actor, limit, masterActor } from '@/lib/auth';
+import {masterOverview,masterChange} from '@/lib/master';
 import { AppError, requireThat } from '@/lib/errors';
 import * as ops from '@/lib/operations';
 import { id, money, reason, slug } from '@/lib/validation';
@@ -36,9 +37,11 @@ async function handle(req: Request, { params }: {
             if (!route.startsWith('admin/upload') && route!=='admin/menu-import/analyze')
                 requireThat(req.headers.get('content-type')?.startsWith('application/json'), 'Se requiere JSON', 415);
         }
+        if(route==='master/control'){const m=await masterActor();if(!post)return json(await masterOverview(m.id));limit('master-write:'+m.id,20,60000);return json(await masterChange(m.id,await req.json()));}
         if (path[0] === 'public') {
-            const business = await db.tenant.findUnique({ where: { slug: slug.parse(path[1]) }, select: { id: true, slug: true, name: true, logo: true, color: true, currency: true, menuAccent: true, menuWelcome: true, menuFeatured: true, loyaltyEnabled:true } });
+            const business = await db.tenant.findUnique({ where: { slug: slug.parse(path[1]) }, select: { id: true, slug: true, name: true, logo: true, color: true, currency: true, menuAccent: true, menuWelcome: true, menuFeatured: true, loyaltyEnabled:true, suspendedAt:true } });
             requireThat(business, 'Restaurante no encontrado', 404);
+            requireThat(!business.suspendedAt,'Restaurante temporalmente no disponible',403);
             if (!post && path[2] === 'menu' && path.length === 3) {
                 const token = url.searchParams.get('table');
                 const table = token ? await db.diningTable.findFirst({ where: { tenantId: business.id, qrToken: token, active: true }, select: { name: true, qrToken: true } }) : null;
@@ -116,8 +119,8 @@ async function handle(req: Request, { params }: {
             if(!post&&route==='admin/menu-import')return json(await menuImportStatus(a));
             if(post&&route==='admin/menu-import/analyze'){requireThat(req.headers.get('content-type')?.startsWith('multipart/form-data'),'Se requiere una imagen',415);requireThat(Number(req.headers.get('content-length')||0)<=6*1024*1024,'Archivo demasiado grande',413);limit('menu-ai:'+tenantId,3,60000);const body=await req.formData();const file=body.get('file');requireThat(file instanceof File,'Selecciona una foto');return json(await analyzeMenu(a,file));}
             if(post&&route==='admin/menu-import/publish')return json(await publishMenu(a,await req.json()),201);
-            if(!post && route==='admin/addons'){const config=await db.tenant.findUniqueOrThrow({where:{id:tenantId},select:loyalty.settingsSelect});return json({config,loyalty:await loyalty.loyaltySummary(tenantId)});}
-            if(post && route==='admin/addons'){const data=loyalty.settingsInput.parse(await req.json());return json(await ops.locked(tenantId,tx=>tx.tenant.update({where:{id:tenantId},data,select:loyalty.settingsSelect}),a));}
+            if(!post && route==='admin/addons'){const config=await db.tenant.findUniqueOrThrow({where:{id:tenantId},select:loyalty.settingsSelect});const permissions=await db.tenant.findUniqueOrThrow({where:{id:tenantId},select:{allowBusiness:true,allowLoyalty:true}});return json({config,permissions,loyalty:await loyalty.loyaltySummary(tenantId)});}
+            if(post && route==='admin/addons'){const data=loyalty.settingsInput.parse(await req.json());return json(await ops.locked(tenantId,async tx=>{const t=await tx.tenant.findUniqueOrThrow({where:{id:tenantId},select:{allowBusiness:true,allowLoyalty:true}});requireThat((!data.smartBusiness||t.allowBusiness)&&(!data.loyaltyEnabled||t.allowLoyalty),'Módulo no incluido en tu licencia',403);return tx.tenant.update({where:{id:tenantId},data,select:loyalty.settingsSelect})},a));}
             if(!post && route==='admin/business'){const {from,to}=dates(url);return json(await businessMetrics(a,from,to));}
             if (!post && route === 'admin/data') {
                 const [business, categories, products, tables, users] = await Promise.all([db.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { name: true, slug: true, color: true, currency: true, menuAccent: true, menuWelcome: true, menuFeatured: true, logo: true } }), db.category.findMany({ where: { tenantId }, orderBy: { position: 'asc' } }), db.product.findMany({ where: { tenantId }, orderBy: { name: 'asc' } }), db.diningTable.findMany({ where: { tenantId }, orderBy: { name: 'asc' } }), db.user.findMany({ where: { tenantId }, select: { id: true, name: true, email: true, role: true, active: true } })]);

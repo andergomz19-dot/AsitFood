@@ -29,7 +29,7 @@ export async function analyzeMenu(a:Actor,file:File){
  requireThat(file.size<=5*1024*1024,'La imagen debe pesar hasta 5 MB',413);
  const bytes=Buffer.from(await file.arrayBuffer());validatePhoto(bytes,file.type);
  const currency=await locked(a.tenantId,async tx=>{
-  const t=await tx.tenant.findUniqueOrThrow({where:{id:a.tenantId},select:{currency:true}});
+  const t=await tx.tenant.findUniqueOrThrow({where:{id:a.tenantId},select:{currency:true,allowAI:true}});requireThat(t.allowAI,'IA no incluida en tu licencia',403);
   const day=new Date();day.setUTCHours(0,0,0,0);
   const limit=Number(process.env.MENU_AI_DAILY_LIMIT||5);
   requireThat(Number.isInteger(limit)&&limit>=1&&limit<=100,'Límite de IA no configurado',503);
@@ -58,4 +58,4 @@ export async function publishMenu(a:Actor,raw:unknown){
   return {added,skipped,createdCategories};
  },a);
 }
-export async function menuImportStatus(a:Actor){permit(a,['ADMIN']);const t=await db.tenant.findUniqueOrThrow({where:{id:a.tenantId},select:{currency:true}});return {configured:!!process.env.OPENAI_API_KEY,currency:t.currency};}
+export async function menuImportStatus(a:Actor){permit(a,['ADMIN']);const t=await db.tenant.findUniqueOrThrow({where:{id:a.tenantId},select:{currency:true,allowAI:true}});return {configured:t.allowAI&&!!process.env.OPENAI_API_KEY,currency:t.currency};}

@@ -10,6 +10,7 @@ import {businessMetrics} from '../lib/business';
 import {extractMenu,publishMenu,validatePhoto} from '../lib/menu-import';
 import {requestStudio,applyStudio} from '../lib/ai-studio';
 import {onboardingStatus,updateOnboarding} from '../lib/onboarding';
+import {masterOverview,masterChange} from '../lib/master';
 async function fixture() { const slug = `test-${randomUUID().slice(0, 8)}`; const t = await db.tenant.create({ data: { slug, name: slug, users: { create: [{ name: 'Admin', email: 'a@test.test', passwordHash: hashPassword('test-password'), role: 'ADMIN' }, { name: 'Caja', email: 'c@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Caja 2', email: 'c2@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Cocina', email: 'k@test.test', passwordHash: hashPassword('test-password'), role: 'KITCHEN' }] }, tables: { create: { name: 'Mesa 01' } } }, include: { users: true, tables: true } }); const c = await db.category.create({ data: { tenantId: t.id, name: 'Comida' } }); const p = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Plato', price: 12000 } }); const q = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Postre', price: 12500 } }); const a = (email: string): Actor => { const u = t.users.find(x => x.email === email)!; return { id: u.id, tenantId: t.id, role: u.role }; }; return { t, c, p, q, table: t.tables[0], admin: a('a@test.test'), cash: a('c@test.test'), cash2: a('c2@test.test'), kitchen: a('k@test.test') }; }
 const ids: string[] = [];
 test.after(async () => { for (const tenantId of ids) {
@@ -135,4 +136,26 @@ test('onboarding: revisión persistente, requisitos y aislamiento',async()=>{
  await db.product.updateMany({where:{tenantId:a.t.id},data:{available:false}});
  assert.equal((await onboardingStatus(a.admin)).ready,false);
  await assert.rejects(()=>updateOnboarding(a.admin,{action:'complete'}),/Completa/);
+});
+
+test('MASTER CONTROL: alta, permisos, suspensión segura y auditoría',async()=>{
+ const a=await setup(),other=await setup();
+ const m=await db.masterOperator.create({data:{email:randomUUID()+'@test.test',name:'Operador prueba',passwordHash:hashPassword('Test-only-password')}});
+ try{
+ await assert.rejects(()=>masterOverview(a.admin.id),/exclusivo/);
+ const newSlug='master-'+randomUUID().slice(0,8);
+ const created=await masterChange(m.id,{action:'create',slug:newSlug,name:'Nuevo negocio',email:'admin@new.test',password:'Prueba-segura-1234',currency:'MXN',plan:'DEMO'});ids.push(created.tenantId);
+ const overview=await masterOverview(m.id);assert(overview.tenants.some(t=>t.id===created.tenantId&&!t.allowAI));
+ await masterChange(m.id,{action:'settings',tenantId:a.t.id,plan:'PRO',licenseUntil:'2027-01-01',allowBusiness:false,allowLoyalty:false,allowAI:false});
+ assert.equal((await db.tenant.findUniqueOrThrow({where:{id:a.t.id}})).smartBusiness,false);
+ assert.equal((await db.tenant.findUniqueOrThrow({where:{id:other.t.id}})).allowAI,true);
+ await createOrder(a.t.id,tableOrder(a,a.p.id));await openShift(a.cash,0);
+ await assert.rejects(()=>masterChange(m.id,{action:'status',tenantId:a.t.id,suspend:true,reason:'Prueba bloqueo'}),/Cierra/);
+ await finish(a.kitchen);const account=(await accounts(a.cash))[0];await pay(a.cash,{accountId:account.id,method:'CARD'});await closeShift(a.cash,0);
+ await masterChange(m.id,{action:'status',tenantId:a.t.id,suspend:true,reason:'Prueba suspensión'});
+ await assert.rejects(()=>createOrder(a.t.id,tableOrder(a,a.p.id)),/suspendido/);
+ await masterChange(m.id,{action:'status',tenantId:a.t.id,suspend:false,reason:'Prueba reactivación'});
+ assert.equal((await db.tenant.findUniqueOrThrow({where:{id:a.t.id}})).suspendedAt,null);
+ assert.equal(await db.masterAudit.count({where:{operatorId:m.id}}),4);
+ }finally{await db.masterAudit.deleteMany({where:{operatorId:m.id}});await db.masterOperator.delete({where:{id:m.id}})}
 });

@@ -49,6 +49,12 @@ model Tenant {
   onboardingChecks String[] @default([])
   onboardingTakeoutOnly Boolean @default(false)
   onboardingCompletedAt DateTime?
+  suspendedAt DateTime?
+  commercialPlan String @default("DEMO")
+  licenseUntil DateTime?
+  allowBusiness Boolean @default(true)
+  allowLoyalty Boolean @default(true)
+  allowAI Boolean @default(true)
   nextFolio Int @default(1)
   users User[]
   tables DiningTable[]
@@ -251,4 +257,24 @@ model LoyaltyEntry {
   detail String
   createdAt DateTime @default(now())
   @@index([profileId,createdAt])
+}
+
+model MasterOperator {
+  id String @id @default(cuid())
+  email String @unique
+  name String
+  passwordHash String
+  active Boolean @default(true)
+  logs MasterAudit[]
+  createdAt DateTime @default(now())
+}
+model MasterAudit {
+  id String @id @default(cuid())
+  operatorId String
+  operator MasterOperator @relation(fields:[operatorId],references:[id])
+  tenantId String
+  action String
+  detail String
+  createdAt DateTime @default(now())
+  @@index([tenantId,createdAt])
 }

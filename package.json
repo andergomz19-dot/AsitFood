@@ -15,6 +15,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node --env-file-if-exists=.env --import tsx prisma/seed.ts",
+    "master:create": "node --env-file-if-exists=.env --import tsx scripts/create-master.ts",
     "tenant:create": "node --env-file-if-exists=.env --import tsx scripts/create-tenant.ts",
     "test:unit": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/money.test.ts",
     "test:integration": "node --env-file-if-exists=.env --import tsx --test tests/integration.test.ts",

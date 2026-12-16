@@ -6,7 +6,7 @@ const keys=['identity','menu','presentation','tables','staff','addons','verify']
 type Step=typeof keys[number];
 const command=z.discriminatedUnion('action',[z.object({action:z.literal('check'),step:z.enum(keys),checked:z.boolean()}).strict(),z.object({action:z.literal('mode'),takeoutOnly:z.boolean()}).strict(),z.object({action:z.literal('complete')}).strict()]);
 async function snapshot(tx:Tx,tenantId:string){
- const t=await tx.tenant.findUniqueOrThrow({where:{id:tenantId},select:{name:true,slug:true,logo:true,currency:true,onboardingChecks:true,onboardingTakeoutOnly:true,onboardingCompletedAt:true,loyaltyEnabled:true,smartBusiness:true}});
+ const t=await tx.tenant.findUniqueOrThrow({where:{id:tenantId},select:{name:true,slug:true,logo:true,currency:true,onboardingChecks:true,onboardingTakeoutOnly:true,onboardingCompletedAt:true,loyaltyEnabled:true,smartBusiness:true,allowAI:true}});
  const [categories,products,photos,tables,admins,kitchen,cash]=await Promise.all([
  tx.category.count({where:{tenantId,active:true}}),
  tx.product.count({where:{tenantId,available:true,category:{tenantId,active:true}}}),
@@ -17,7 +17,7 @@ async function snapshot(tx:Tx,tenantId:string){
  tx.user.count({where:{tenantId,active:true,role:'CASHIER'}})]);
  const eligible:Record<Step,boolean>={identity:!!t.name.trim(),menu:categories>0&&products>0,presentation:true,tables:t.onboardingTakeoutOnly||tables.length>0,staff:admins>0,addons:true,verify:products>0&&(t.onboardingTakeoutOnly||tables.length>0)};
  const steps=keys.map(key=>({key,eligible:eligible[key],done:eligible[key]&&t.onboardingChecks.includes(key)}));
- return {name:t.name,slug:t.slug,currency:t.currency,logo:!!t.logo,steps,ready:steps.every(s=>s.done),completedAt:t.onboardingCompletedAt,takeoutOnly:t.onboardingTakeoutOnly,counts:{categories,products,photos,tables:tables.length,admins,kitchen,cash},tables,loyalty:t.loyaltyEnabled,business:t.smartBusiness,aiConfigured:!!process.env.OPENAI_API_KEY};
+ return {name:t.name,slug:t.slug,currency:t.currency,logo:!!t.logo,steps,ready:steps.every(s=>s.done),completedAt:t.onboardingCompletedAt,takeoutOnly:t.onboardingTakeoutOnly,counts:{categories,products,photos,tables:tables.length,admins,kitchen,cash},tables,loyalty:t.loyaltyEnabled,business:t.smartBusiness,aiConfigured:t.allowAI&&!!process.env.OPENAI_API_KEY};
 }
 export async function onboardingStatus(a:Actor){permit(a,['ADMIN']);return snapshot(db,a.tenantId)}
 export async function updateOnboarding(a:Actor,raw:unknown){

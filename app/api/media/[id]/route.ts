@@ -7,7 +7,7 @@ export async function GET(req: Request, { params }: {
         id: string;
     }>;
 }) { const { id } = await params; const asset = await db.asset.findUnique({ where: { id } }); if (!asset)
-    return new Response(null, { status: 404 }); const path = `/api/media/${id}`; const [logo, product] = await Promise.all([db.tenant.count({ where: { id: asset.tenantId, logo: path } }), db.product.count({ where: { tenantId: asset.tenantId, category: { active: true }, OR: [{ photos: { has: path } }, { video: path }] } })]); if (!logo && !product) {
+    return new Response(null, { status: 404 }); const path = `/api/media/${id}`; const [logo, product] = await Promise.all([db.tenant.count({ where: { id: asset.tenantId, suspendedAt:null, logo: path } }), db.product.count({ where: { tenantId: asset.tenantId, tenant:{suspendedAt:null}, category: { active: true }, OR: [{ photos: { has: path } }, { video: path }] } })]); if (!logo && !product) {
     try {
         const a = await actor();
         if (a.tenantId !== asset.tenantId)
