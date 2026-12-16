@@ -7,7 +7,7 @@ import type {Prisma} from '@prisma/client';
 type Tx=Prisma.TransactionClient;
 export const settingsSelect={smartBusiness:true,loyaltyEnabled:true,loyaltyPoints:true,loyaltyCost:true,loyaltyReward:true} as const;
 export const settingsInput=z.object({smartBusiness:z.boolean(),loyaltyEnabled:z.boolean(),loyaltyPoints:z.number().int().min(1).max(10),loyaltyCost:z.number().int().min(1).max(1000),loyaltyReward:z.string().trim().min(1).max(100)}).strict();
-export const profileInput=z.object({action:z.enum(['register','earn','redeem','balance']),phone:z.string().regex(/^\\+[1-9]\\d{7,14}$/),password:z.string().min(8).max(128),name:z.string().trim().min(1).max(80).optional(),consent:z.literal(true).optional()}).strict();
+export const profileInput=z.object({action:z.enum(['register','earn','redeem','balance']),phone:z.string().regex(/^\+[1-9]\d{7,14}$/),password:z.string().min(8).max(128),name:z.string().trim().min(1).max(80).optional(),consent:z.literal(true).optional()}).strict();
 export const codeInput=z.string().regex(/^[A-F0-9]{12}$/);
 const digest=(s:string)=>createHash('sha256').update(s).digest('hex');
 const dummy=hashPassword('invalid-loyalty-password');
