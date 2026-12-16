@@ -9,6 +9,11 @@ test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, 
     const x = await cash.newPage();
     await login(k, slug, 'cocina@test.test');
     await login(x, slug, 'caja@test.test');
+    const board=x.getByRole('region',{name:'Tablero de mesas'});
+    await expect(board.getByRole('button',{name:/Libre.*Mesa 01/})).toBeVisible();
+    await board.getByRole('button',{name:/Libre.*Mesa 01/}).click();
+    await expect(x.getByLabel('Mesa o para llevar')).toHaveValue(t.tables[0].qrToken);
+    await x.getByRole('button',{name:'Cerrar ventana'}).click();
     await p.goto(`/m/${slug}?table=${t.tables[0].qrToken}`);
     await expect(p.getByRole('region',{name:'Especialidades recomendadas'})).toBeVisible();
     await p.getByRole('button',{name:'Elegir Plato A',exact:true}).click();
@@ -54,6 +59,8 @@ test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, 
     await x.getByRole('button', { name: 'Abrir turno' }).click();
     await expect(x.getByRole('button', { name: /Lista para cobrar.*Mesa 01/ })).toBeVisible({ timeout: 15000 });
     await x.getByRole('button', { name: /Lista para cobrar.*Mesa 01/ }).click();
+    await x.getByRole('button',{name:'Importe exacto'}).click();
+    await expect(x.getByLabel('Monto recibido')).toHaveValue('245.00');
     await x.getByLabel('Monto recibido').fill('300');
     await expect(x.getByText(/55\.00/)).toBeVisible();
     await x.getByRole('button', { name: 'Confirmar cobro' }).click();
@@ -64,6 +71,7 @@ test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, 
     await expect(x.getByRole('heading', { name: 'Cierre de caja' })).toBeVisible();
     await expect(x.getByText(/Diferencia:.*0\.00/)).toBeVisible();
     await expect(x.getByText('No hay cuentas activas que coincidan.')).toBeVisible();
+    await expect(board.getByRole('button',{name:/Libre.*Mesa 01/})).toBeVisible();
 }
 finally {
     await Promise.all([customer.close(), kitchen.close(), cash.close()]);

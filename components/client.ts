@@ -76,6 +76,7 @@ export type Order = {
 };
 export type Account = {
     id: string;
+    tableId: string | null;
     reference: string;
     mode: 'TABLE' | 'TAKEOUT';
     currency: string;

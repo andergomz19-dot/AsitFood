@@ -65,6 +65,14 @@ async function handle(req: Request, { params }: {
         }
         if (!post && route === 'accounts')
             return json(await ops.accounts(a));
+        if (!post && route === 'cash/board') {
+            ops.permit(a,['ADMIN','CASHIER']);
+            const [tables,accounts]=await db.$transaction([
+                db.diningTable.findMany({where:{tenantId,active:true},select:{id:true,name:true,qrToken:true,active:true},orderBy:{name:'asc'}}),
+                db.account.findMany({where:{tenantId,state:'OPEN'},include:{orders:{select:{id:true,folio:true,alias:true,state:true,createdAt:true,items:true},orderBy:{folio:'asc'}}},orderBy:{createdAt:'asc'}})
+            ],{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+            return json({tables,accounts});
+        }
         if (!post && route === 'cash/catalog') {
             ops.permit(a, ['ADMIN', 'CASHIER']);
             const [tables, categories] = await Promise.all([db.diningTable.findMany({ where: { tenantId, active: true }, select: { name: true, qrToken: true } }), db.category.findMany({ where: { tenantId, active: true }, include: { products: { where: { tenantId, available: true } } } })]);
