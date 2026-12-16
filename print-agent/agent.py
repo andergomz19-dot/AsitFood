@@ -7,11 +7,15 @@ import time
 import urllib.request
 from urllib.parse import urlparse
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
 def request(base, token, payload):
     req = urllib.request.Request(base.rstrip("/") + "/api/print-agent",
         data=json.dumps(payload).encode("utf-8"), method="POST",
         headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
-    with urllib.request.urlopen(req, timeout=15) as response:
+    with urllib.request.build_opener(NoRedirect()).open(req, timeout=15) as response:
         return json.load(response)
 
 def render(job):

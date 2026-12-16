@@ -33,3 +33,13 @@ export async function agentRequest(token:string,raw:unknown){
  const claimId=randomUUID();await tx.printJob.update({where:{id:job.id},data:{state:'SENDING',claimId,attempts:{increment:1}}});return {job:{id:job.id,claimId,text:job.text,paper:job.paper,cut:job.cut}};
  });
 }
+
+export async function thermalReceipt(a:Actor,id:string){
+ allowed(a,'POS');
+ const p=await db.payment.findFirst({where:{id,tenantId:a.tenantId},include:{user:{select:{name:true}},tenant:{select:{name:true,printSettings:true}},account:{include:{delivery:{select:{fee:true}},orders:{where:{state:{not:'CANCELLED'}},include:{items:true}}}}}});
+ requireThat(p,'Comprobante no encontrado',404);
+ const existing=await db.printJob.findUnique({where:{tenantId_channel_sourceId:{tenantId:a.tenantId,channel:'POS',sourceId:p.id}}});
+ const profile=printSettingsSchema.parse(p.tenant.printSettings).POS;
+ const text=existing?.text||ticketText('POS',profile,{business:p.tenant.name,reference:p.account.reference,folios:p.account.orders.map(o=>o.folio),date:p.createdAt,currency:p.currency,items:p.account.orders.flatMap(o=>o.items),fee:p.account.delivery?.fee,total:p.total,method:p.method,received:p.received,change:p.change,cashier:p.user.name});
+ return {text:(p.voidedAt?'*** COBRO ANULADO ***\n':'')+text,paper:existing?.paper||profile.paper,queued:!!existing};
+}

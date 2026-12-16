@@ -74,6 +74,8 @@ test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, 
     await x.getByRole('button', { name: 'Abrir turno' }).click();
     await expect(x.getByRole('button', { name: /Lista para cobrar.*Mesa 01/ })).toBeVisible({ timeout: 15000 });
     await x.getByRole('button', { name: /Lista para cobrar.*Mesa 01/ }).click();
+    await expect(x.getByRole('complementary',{name:'Cobro de cuenta'})).toBeVisible();
+    await expect(x.getByRole('dialog')).toHaveCount(0);
     await x.getByRole('button',{name:'Importe exacto'}).click();
     await expect(x.getByLabel('Monto recibido')).toHaveValue('245.00');
     await x.getByLabel('Monto recibido').fill('300');

@@ -6,7 +6,7 @@ import { db } from '@/lib/db';
 import { actor, limit, masterActor } from '@/lib/auth';
 import {deliveryBoard,deliveryChange,setDeliveryEnabled,setDeliveryPolicy} from '@/lib/delivery';
 import {proofCode} from '@/lib/delivery-policy';
-import {printingStatus,printingChange} from '@/lib/printing';
+import {printingStatus,printingChange,thermalReceipt} from '@/lib/printing';
 import {masterOverview,masterChange} from '@/lib/master';
 import { AppError, requireThat } from '@/lib/errors';
 import * as ops from '@/lib/operations';
@@ -67,6 +67,7 @@ async function handle(req: Request, { params }: {
         }
         const a = await actor();
         const tenantId = a.tenantId;
+        if(!post&&path[0]==='printing'&&path[1]==='receipt'&&path.length===3)return json(await thermalReceipt(a,id.parse(path[2])));
         if(!post&&route==='printing')return json(await printingStatus(a));
         if(post&&route==='printing'){limit('printing:'+a.id,30,60000);return json(await printingChange(a,await req.json()));}
         if(!post&&route==='delivery/board')return json(await deliveryBoard(a));

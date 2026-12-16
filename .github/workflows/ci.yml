@@ -32,6 +32,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test:unit
+      - name: Validate local print agent
+        run: cd print-agent && python3 -m unittest test_agent.py
       - run: npm run test:integration
       - run: npm run build
       - run: npx playwright install --with-deps chromium
