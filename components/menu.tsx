@@ -67,7 +67,7 @@ export function Menu({ slug, tableToken }: {
     async function send() { if (busy || !menu)
         return; setError(''); if (!pending && !cart.length)
         return; if (!pending && !menu.table && !alias.trim()) {
-        setError('Escribe el nombre para recoger el pedido');
+        setError(home?'Escribe el nombre de quien recibe el pedido':'Escribe el nombre para recoger el pedido');
         return;
     } if(!pending&&home&&!menu.table&&(!menu.business.deliveryEnabled||!consent||!/^\+[1-9]\d{7,14}$/.test(phone.replace(/[\s()-]/g,''))||address.trim().length<8)){setError('Completa teléfono internacional, domicilio y consentimiento');return;} let next: Pending; try {
         next = pending || { payload: { requestKey: uuid(), mode: menu.table ? 'TABLE' : 'TAKEOUT', ...(tableToken ? { tableToken } : {}), alias: alias.trim(), ...(home&&!menu.table?{delivery:{phone:phone.replace(/[\s()-]/g,''),address:address.trim(),instructions:instructions.trim(),consent:true as const}}:{}), items: cart.map(({ productId, quantity, note, suggestedBy }) => ({ productId, quantity, note, ...(suggestedBy ? {suggestedBy}: {}) })) } };
