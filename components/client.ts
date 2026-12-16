@@ -75,13 +75,13 @@ export type Order = {
     account: {
         reference: string;
         mode: 'TABLE' | 'TAKEOUT';
-        delivery?:{state:DeliveryState}|null;
+        delivery?:{state:DeliveryState;scheduledAt?:string|null}|null;
     };
 };
 export type DeliveryState='WAITING'|'ASSIGNED'|'OUT'|'DELIVERED'|'FAILED'|'CANCELLED';
 export const deliveryLabels:Record<DeliveryState,string>={WAITING:'Por asignar',ASSIGNED:'Asignado',OUT:'En camino',DELIVERED:'Entregado',FAILED:'Incidencia',CANCELLED:'Cancelado'};
 export type Account = {
-    delivery?:{state:DeliveryState}|null;
+    delivery?:{state:DeliveryState;fee?:number;declaredMethod?:'CASH'|'CARD'|'TRANSFER'|null;cashCollected?:number|null}|null;
     id: string;
     tableId: string | null;
     reference: string;
@@ -101,6 +101,7 @@ export type Payment = {
     voidedAt: string | null;
     account: {
         reference: string;
+        delivery?:{fee:number}|null;
         orders?: Order[];
     };
     user: {

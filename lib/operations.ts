@@ -3,10 +3,11 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { db } from './db';
 import { AppError, requireThat } from './errors';
-import { settlement, summarize, totalOf, MAX_CENTS } from './money';
+import { settlement, summarize, MAX_CENTS } from './money';
 import { orderInput, payInput, adminInput } from './validation';
 import { hashPassword } from './password';
 import {awardVisit,reverseVisit} from './loyalty';
+import {quoteDelivery,requestedTime,withDeliveryFee} from './delivery-policy';
 export type Actor = {
     id: string;
     tenantId: string;
@@ -43,10 +44,11 @@ export async function createOrder(tenantId: string, raw: unknown, actor?: Actor)
         let account = table ? await tx.account.findFirst({ where: { tenantId, tableId: table.id, state: 'OPEN' } }) : null;
         if (!account)
             account = await tx.account.create({ data: { tenantId, tableId: table?.id, reference: table?.name ?? input.alias, mode: input.mode, currency: tenant.currency } });
-        if(input.delivery){const {phone,address,instructions}=input.delivery;await tx.delivery.create({data:{accountId:account.id,phone,address,instructions}});}
+        const deliveryQuote=input.delivery?quoteDelivery(tenant.deliveryZones,input.delivery.postalCode,input.delivery.expectedFee):null;
+        if(input.delivery&&deliveryQuote){const {phone,address,instructions,scheduledAt}=input.delivery;await tx.delivery.create({data:{accountId:account.id,phone,address,instructions,...deliveryQuote,scheduledAt:requestedTime(scheduledAt),proofRequired:tenant.deliveryProof}});}
         const existing = await tx.orderItem.findMany({ where: { order: { tenantId, accountId: account.id, state: { not: 'CANCELLED' } } }, select: { unitPrice: true, quantity: true } });
         try {
-            totalOf([...existing, ...items]);
+            withDeliveryFee([...existing, ...items],deliveryQuote?.fee);
         }
         catch {
             throw new AppError(400, 'Importe de cuenta fuera de rango');
@@ -57,7 +59,7 @@ export async function createOrder(tenantId: string, raw: unknown, actor?: Actor)
         return { folio, token: order.statusToken };
     }, actor);
 }
-export async function kitchenOrders(actor: Actor) { permit(actor, ['ADMIN', 'KITCHEN']); return db.order.findMany({ where: { tenantId: actor.tenantId, state: { not: 'CANCELLED' }, account: { tenantId: actor.tenantId, state: 'OPEN' } }, select: { id: true, accountId: true, folio: true, alias: true, state: true, createdAt: true, preparingAt: true, readyAt: true, items: { select: { id: true, name: true, quantity: true, note: true } }, account: { select: { reference: true, mode: true,delivery:{select:{state:true}} } } }, orderBy: { createdAt: 'asc' } }); }
+export async function kitchenOrders(actor: Actor) { permit(actor, ['ADMIN', 'KITCHEN']); return db.order.findMany({ where: { tenantId: actor.tenantId, state: { not: 'CANCELLED' }, account: { tenantId: actor.tenantId, state: 'OPEN' } }, select: { id: true, accountId: true, folio: true, alias: true, state: true, createdAt: true, preparingAt: true, readyAt: true, items: { select: { id: true, name: true, quantity: true, note: true } }, account: { select: { reference: true, mode: true,delivery:{select:{state:true,scheduledAt:true}} } } }, orderBy: { createdAt: 'asc' } }); }
 export async function advanceOrder(actor: Actor, orderId: string, state: 'PREPARING' | 'READY') { permit(actor, ['ADMIN', 'KITCHEN']); return locked(actor.tenantId, async (tx) => { const order = await tx.order.findFirst({ where: { id: orderId, tenantId: actor.tenantId, account: { state: 'OPEN' } } }); requireThat(order, 'Orden no encontrada', 404); if (order.state === state)
     return { id: order.id, state: order.state }; requireThat((order.state === 'NEW' && state === 'PREPARING') || (order.state === 'PREPARING' && state === 'READY'), 'Transición no permitida', 409); return tx.order.update({ where: { id: order.id }, data: { state, ...(state === 'PREPARING' ? {preparingAt:new Date()} : {readyAt:new Date()}) }, select: { id: true, state: true } }); }, actor); }
 export async function kitchenMetrics(actor: Actor) {
@@ -69,7 +71,9 @@ export async function kitchenMetrics(actor: Actor) {
 }
 export async function accounts(actor: Actor) { permit(actor, ['ADMIN', 'CASHIER']); return db.account.findMany({ where: { tenantId: actor.tenantId, state: 'OPEN' }, include: { orders: { select: { id: true, folio: true, alias: true, state: true, createdAt: true, items: true }, orderBy: { folio: 'asc' } } }, orderBy: { createdAt: 'asc' } }); }
 export async function openShift(actor: Actor, opening: number) { permit(actor, ['ADMIN', 'CASHIER']); requireThat(Number.isInteger(opening) && opening >= 0 && opening <= MAX_CENTS, 'Fondo inválido'); return locked(actor.tenantId, async (tx) => { const previous = await tx.shift.findFirst({ where: { tenantId: actor.tenantId, userId: actor.id, closedAt: null } }); requireThat(!previous, 'Ya tienes un turno abierto', 409); const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: actor.tenantId } }); return tx.shift.create({ data: { tenantId: actor.tenantId, userId: actor.id, opening, currency: tenant.currency } }); }, actor); }
-export async function pay(actor: Actor, raw: unknown) { permit(actor, ['ADMIN', 'CASHIER']); const input = payInput.parse(raw); return locked(actor.tenantId, async (tx) => { const account = await tx.account.findFirst({ where: { id: input.accountId, tenantId: actor.tenantId }, include: { delivery:true,orders: { include: { items: true } } } }); requireThat(account, 'Cuenta no encontrada', 404); requireThat(account.state === 'OPEN', 'La cuenta ya está cerrada', 409); requireThat(!account.delivery||account.delivery.state==='DELIVERED','Confirma la entrega antes de registrar el cobro',409); const orders = account.orders.filter(o => o.state !== 'CANCELLED'); requireThat(orders.length && orders.every(o => o.state === 'READY'), 'Hay comandas pendientes o no hay productos', 409); const shift = await tx.shift.findFirst({ where: { tenantId: actor.tenantId, userId: actor.id, closedAt: null } }); requireThat(shift, 'Abre un turno antes de cobrar', 409); requireThat(shift.currency === account.currency, 'Moneda incompatible', 409); const total = totalOf(orders.flatMap(o => o.items)); requireThat(input.expectedTotal === undefined || input.expectedTotal === total, 'El importe de la cuenta cambió. Revisa el nuevo total.', 409); let amounts; try {
+export async function pay(actor: Actor, raw: unknown) { permit(actor, ['ADMIN', 'CASHIER']); const input = payInput.parse(raw); return locked(actor.tenantId, async (tx) => { const account = await tx.account.findFirst({ where: { id: input.accountId, tenantId: actor.tenantId }, include: { delivery:true,orders: { include: { items: true } } } }); requireThat(account, 'Cuenta no encontrada', 404); requireThat(account.state === 'OPEN', 'La cuenta ya está cerrada', 409); requireThat(!account.delivery||account.delivery.state==='DELIVERED','Confirma la entrega antes de registrar el cobro',409); const orders = account.orders.filter(o => o.state !== 'CANCELLED'); requireThat(orders.length && orders.every(o => o.state === 'READY'), 'Hay comandas pendientes o no hay productos', 409); const shift = await tx.shift.findFirst({ where: { tenantId: actor.tenantId, userId: actor.id, closedAt: null } }); requireThat(shift, 'Abre un turno antes de cobrar', 409); requireThat(shift.currency === account.currency, 'Moneda incompatible', 409); const total = withDeliveryFee(orders.flatMap(o => o.items),account.delivery?.fee);
+ requireThat(!account.delivery?.declaredMethod||account.delivery.declaredMethod===input.method,'El método debe coincidir con lo declarado en reparto',409);
+ if(account.delivery?.declaredMethod==='CASH')requireThat(account.delivery.cashCollected===total&&input.received===total,'Confirma el efectivo neto recibido del repartidor, sin registrar cambio adicional',409); requireThat(input.expectedTotal === undefined || input.expectedTotal === total, 'El importe de la cuenta cambió. Revisa el nuevo total.', 409); let amounts; try {
     amounts = settlement(total, input.method, input.received);
 }
 catch {

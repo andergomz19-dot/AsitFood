@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../lib/db';
 import { createOrder, advanceOrder, pay, openShift, closeShift, adminSave, accounts, kitchenOrders, kitchenMetrics, sales, suggestedSales, cancel, type Actor } from '../lib/operations';
 import { hashPassword } from '../lib/password';
-import {deliveryBoard,deliveryChange,setDeliveryEnabled} from '../lib/delivery';
+import {deliveryBoard,deliveryChange,setDeliveryEnabled,setDeliveryPolicy} from '../lib/delivery';
+import {proofCode} from '../lib/delivery-policy';
 import {profileAction,redeem,loyaltySummary} from '../lib/loyalty';
 import {locked} from '../lib/operations';
 import {businessMetrics} from '../lib/business';
@@ -188,4 +189,22 @@ test('reparto propio: aislamiento, cocina, entrega y cobro',async()=>{
  await assert.rejects(()=>pay(other,{accountId:d.accountId,method:'CARD'}),/denegado/);
  assert.equal((await pay(a.cash,{accountId:d.accountId,method:'CARD'})).total,12000);
  assert.equal((await deliveryBoard(a.cash)).rows.length,0);
+});
+
+test('delivery plus: cobertura, tarifa histórica, código y liquidación',async()=>{
+ const a=await setup();const u=await db.user.create({data:{tenantId:a.t.id,email:randomUUID()+'@test.test',name:'Repartidor',role:'DRIVER',passwordHash:hashPassword('test-password')}});const driver={id:u.id,tenantId:a.t.id,role:u.role};
+ await setDeliveryEnabled(a.admin,true);await setDeliveryPolicy(a.admin,{zones:[{name:'Centro',postalCodes:['06000'],fee:3000}],proof:true});
+ const payload={requestKey:randomUUID(),mode:'TAKEOUT',alias:'Prueba',items:[item(a.p.id)],delivery:{phone:'+525500000001',address:'Calle prueba 123',instructions:'',consent:true,postalCode:'06000',expectedFee:3000}};
+ await assert.rejects(()=>createOrder(a.t.id,{...payload,delivery:{...payload.delivery,postalCode:'99999'}}),/cobertura/);
+ await assert.rejects(()=>createOrder(a.t.id,{...payload,delivery:{...payload.delivery,expectedFee:0}}),/tarifa/);
+ const o=await createOrder(a.t.id,payload);const d=(await deliveryBoard(a.cash)).rows[0];assert.equal(d.total,15000);
+ await setDeliveryPolicy(a.admin,{zones:[{name:'Centro',postalCodes:['06000'],fee:5000}],proof:false});
+ await deliveryChange(a.admin,{action:'assign',id:d.id,driverId:driver.id});await finish(a.kitchen);await deliveryChange(driver,{action:'depart',id:d.id});
+ await deliveryChange(driver,{action:'location',id:d.id,latitude:19.4,longitude:-99.1});
+ await assert.rejects(()=>deliveryChange(driver,{action:'deliver',id:d.id,code:'00000000',method:'CASH',cash:15000}),/Código/);
+ await deliveryChange(driver,{action:'deliver',id:d.id,code:proofCode(o.token),method:'CASH',cash:15000});
+ await openShift(a.cash,0);await assert.rejects(()=>pay(a.cash,{accountId:d.accountId,method:'CARD'}),/método/);
+ await assert.rejects(()=>pay(a.cash,{accountId:d.accountId,method:'CASH',received:16000}),/efectivo neto/);
+ assert.equal((await pay(a.cash,{accountId:d.accountId,method:'CASH',received:15000})).total,15000);
+ assert.equal((await db.delivery.findUniqueOrThrow({where:{id:d.id}})).latitude,null);
 });

@@ -57,6 +57,8 @@ model Tenant {
   allowLoyalty Boolean @default(true)
   allowAI Boolean @default(true)
   deliveryEnabled Boolean @default(false)
+  deliveryZones Json @default("[]")
+  deliveryProof Boolean @default(false)
   nextFolio Int @default(1)
   users User[]
   tables DiningTable[]
@@ -303,5 +305,16 @@ model Delivery {
   departedAt DateTime?
   deliveredAt DateTime?
   failureReason String?
+  fee Int @default(0)
+  zoneName String?
+  postalCode String?
+  scheduledAt DateTime?
+  proofRequired Boolean @default(false)
+  proofVerifiedAt DateTime?
+  declaredMethod Method?
+  cashCollected Int?
+  latitude Float?
+  longitude Float?
+  locationAt DateTime?
   @@index([driverId,state])
 }

@@ -4,7 +4,7 @@ export const id = z.string().min(1).max(100);
 export const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{1,49}$/);
 export const name = z.string().trim().min(1).max(100);
 export const money = z.number().int().min(0).max(MAX_CENTS);
-export const deliveryInput=z.object({phone:z.string().regex(/^\+[1-9]\d{7,14}$/),address:z.string().trim().min(8).max(400),instructions:z.string().trim().max(300),consent:z.literal(true)}).strict();
+export const deliveryInput=z.object({phone:z.string().regex(/^\+[1-9]\d{7,14}$/),address:z.string().trim().min(8).max(400),instructions:z.string().trim().max(300),consent:z.literal(true),postalCode:z.string().regex(/^\d{5}$/).optional(),expectedFee:money.optional(),scheduledAt:z.string().datetime().optional()}).strict();
 export const orderInput = z.object({ requestKey: z.string().uuid(), mode: z.enum(['TABLE', 'TAKEOUT']), tableToken: z.string().uuid().optional(), alias: z.string().trim().max(100).default(''), delivery:deliveryInput.optional(), items: z.array(z.object({ productId: id, quantity: z.number().int().min(1).max(99), note: z.string().trim().max(300).default(''), suggestedBy: id.optional() })).min(1).max(100) }).strict().superRefine((v, ctx) => { if (v.mode === 'TABLE' && !v.tableToken)
     ctx.addIssue({ code: 'custom', message: 'Mesa requerida' }); if (v.mode === 'TAKEOUT' && !v.alias)
     ctx.addIssue({ code: 'custom', message: 'Escribe un nombre para llevar' }); if(v.delivery&&v.mode!=='TAKEOUT')ctx.addIssue({code:'custom',message:'Entrega solo para pedidos externos'}); });

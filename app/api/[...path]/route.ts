@@ -4,7 +4,8 @@ import { ZodError, z } from 'zod';
 import QRCode from 'qrcode';
 import { db } from '@/lib/db';
 import { actor, limit, masterActor } from '@/lib/auth';
-import {deliveryBoard,deliveryChange,setDeliveryEnabled} from '@/lib/delivery';
+import {deliveryBoard,deliveryChange,setDeliveryEnabled,setDeliveryPolicy} from '@/lib/delivery';
+import {proofCode} from '@/lib/delivery-policy';
 import {masterOverview,masterChange} from '@/lib/master';
 import { AppError, requireThat } from '@/lib/errors';
 import * as ops from '@/lib/operations';
@@ -40,7 +41,7 @@ async function handle(req: Request, { params }: {
         }
         if(route==='master/control'){const m=await masterActor();if(!post)return json(await masterOverview(m.id));limit('master-write:'+m.id,20,60000);return json(await masterChange(m.id,await req.json()));}
         if (path[0] === 'public') {
-            const business = await db.tenant.findUnique({ where: { slug: slug.parse(path[1]) }, select: { id: true, slug: true, name: true, logo: true, color: true, currency: true, menuAccent: true, menuWelcome: true, menuFeatured: true, loyaltyEnabled:true, deliveryEnabled:true, suspendedAt:true } });
+            const business = await db.tenant.findUnique({ where: { slug: slug.parse(path[1]) }, select: { id: true, slug: true, name: true, logo: true, color: true, currency: true, menuAccent: true, menuWelcome: true, menuFeatured: true, loyaltyEnabled:true, deliveryEnabled:true, deliveryZones:true, suspendedAt:true } });
             requireThat(business, 'Restaurante no encontrado', 404);
             requireThat(!business.suspendedAt,'Restaurante temporalmente no disponible',403);
             if (!post && path[2] === 'menu' && path.length === 3) {
@@ -57,16 +58,17 @@ async function handle(req: Request, { params }: {
             }
             if (!post && path[2] === 'status' && path.length === 4) {
                 const token = z.string().uuid().parse(path[3]);
-                const order = await db.order.findFirst({ where: { tenantId: business.id, statusToken: token }, select: { folio: true, state: true, createdAt: true, account:{select:{delivery:{select:{state:true}}}}, items: { select: { name: true, quantity: true, note: true } } } });
+                const order = await db.order.findFirst({ where: { tenantId: business.id, statusToken: token }, select: { folio: true, state: true, createdAt: true, account:{select:{delivery:{select:{state:true,fee:true,scheduledAt:true,proofRequired:true}}}}, items: { select: { name: true, quantity: true, note: true } } } });
                 requireThat(order, 'Orden no encontrada', 404);
-                return json(order);
+                return json({...order,deliveryCode:order.account.delivery?.proofRequired&&order.account.delivery.state==='OUT'?proofCode(token):null});
             }
             throw new AppError(404, 'Ruta no encontrada');
         }
         const a = await actor();
         const tenantId = a.tenantId;
         if(!post&&route==='delivery/board')return json(await deliveryBoard(a));
-        if(post&&route==='delivery/change')return json(await deliveryChange(a,await req.json()));
+        if(post&&route==='delivery/change'){limit('delivery-change:'+a.id,40,60000);return json(await deliveryChange(a,await req.json()));}
+        if(post&&route==='delivery/policy')return json(await setDeliveryPolicy(a,await req.json()));
         if(post&&route==='delivery/settings'){const v=z.object({enabled:z.boolean()}).strict().parse(await req.json());return json(await setDeliveryEnabled(a,v.enabled));}
         if (!post && route === 'me')
             return json(a);
@@ -83,7 +85,7 @@ async function handle(req: Request, { params }: {
             ops.permit(a,['ADMIN','CASHIER']);
             const [tables,accounts]=await db.$transaction([
                 db.diningTable.findMany({where:{tenantId,active:true},select:{id:true,name:true,qrToken:true,active:true},orderBy:{name:'asc'}}),
-                db.account.findMany({where:{tenantId,state:'OPEN'},include:{delivery:{select:{state:true}},orders:{select:{id:true,folio:true,alias:true,state:true,createdAt:true,items:true},orderBy:{folio:'asc'}}},orderBy:{createdAt:'asc'}})
+                db.account.findMany({where:{tenantId,state:'OPEN'},include:{delivery:{select:{state:true,fee:true,declaredMethod:true,cashCollected:true}},orders:{select:{id:true,folio:true,alias:true,state:true,createdAt:true,items:true},orderBy:{folio:'asc'}}},orderBy:{createdAt:'asc'}})
             ],{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
             const config=await db.tenant.findUniqueOrThrow({where:{id:tenantId},select:{loyaltyEnabled:true}});return json({tables,accounts,loyaltyEnabled:config.loyaltyEnabled});
         }
@@ -109,7 +111,7 @@ async function handle(req: Request, { params }: {
             return json(await ops.pay(a, await req.json()), 201);
         if (!post && path[0] === 'cash' && path[1] === 'receipt' && path.length === 3) {
             ops.permit(a, ['ADMIN', 'CASHIER']);
-            const p = await db.payment.findFirst({ where: { id: path[2], tenantId }, include: { account: { include: { orders: { where: { state: { not: 'CANCELLED' } }, select: { id: true, folio: true, alias: true, state: true, createdAt: true, items: true } } } }, user: { select: { name: true } } } });
+            const p = await db.payment.findFirst({ where: { id: path[2], tenantId }, include: { account: { include: { delivery:{select:{fee:true}},orders: { where: { state: { not: 'CANCELLED' } }, select: { id: true, folio: true, alias: true, state: true, createdAt: true, items: true } } } }, user: { select: { name: true } } } });
             requireThat(p, 'Comprobante no encontrado', 404);
             return json(p);
         }
