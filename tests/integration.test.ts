@@ -9,6 +9,7 @@ import {locked} from '../lib/operations';
 import {businessMetrics} from '../lib/business';
 import {extractMenu,publishMenu,validatePhoto} from '../lib/menu-import';
 import {requestStudio,applyStudio} from '../lib/ai-studio';
+import {onboardingStatus,updateOnboarding} from '../lib/onboarding';
 async function fixture() { const slug = `test-${randomUUID().slice(0, 8)}`; const t = await db.tenant.create({ data: { slug, name: slug, users: { create: [{ name: 'Admin', email: 'a@test.test', passwordHash: hashPassword('test-password'), role: 'ADMIN' }, { name: 'Caja', email: 'c@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Caja 2', email: 'c2@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Cocina', email: 'k@test.test', passwordHash: hashPassword('test-password'), role: 'KITCHEN' }] }, tables: { create: { name: 'Mesa 01' } } }, include: { users: true, tables: true } }); const c = await db.category.create({ data: { tenantId: t.id, name: 'Comida' } }); const p = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Plato', price: 12000 } }); const q = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Postre', price: 12500 } }); const a = (email: string): Actor => { const u = t.users.find(x => x.email === email)!; return { id: u.id, tenantId: t.id, role: u.role }; }; return { t, c, p, q, table: t.tables[0], admin: a('a@test.test'), cash: a('c@test.test'), cash2: a('c2@test.test'), kitchen: a('k@test.test') }; }
 const ids: string[] = [];
 test.after(async () => { for (const tenantId of ids) {
@@ -118,4 +119,20 @@ test('AI Studio: proveedor simulado, aprobación, protección de precios y aisla
  const image=await requestStudio('image',context,'test-only',fakeImage);assert('image' in image);assert(image.image.startsWith('data:image/png;base64,'));
  const asset=await db.asset.create({data:{tenantId:a.t.id,key:'test/'+randomUUID(),mime:'image/png',size:png.length}});
  try{const path='/api/media/'+asset.id;await applyStudio(a.admin,{kind:'image',productId:a.p.id,asset:path});await applyStudio(a.admin,{kind:'image',productId:a.p.id,asset:path});const withPhoto=await db.product.findUniqueOrThrow({where:{id:a.p.id}});assert.deepEqual(withPhoto.photos,[path]);assert.deepEqual(withPhoto.aiPhotos,[path]);await assert.rejects(()=>applyStudio(b.admin,{kind:'image',productId:b.p.id,asset:path}),/no pertenece/);}finally{await db.asset.delete({where:{id:asset.id}})}
+});
+
+test('onboarding: revisión persistente, requisitos y aislamiento',async()=>{
+ const a=await setup(),b=await setup();const start=await onboardingStatus(a.admin);assert.equal(start.steps.filter(s=>s.done).length,0);
+ await assert.rejects(()=>updateOnboarding(a.admin,{action:'complete'}),/Completa/);
+ await assert.rejects(()=>updateOnboarding(a.cash,{action:'check',step:'identity',checked:true}),/denegado/);
+ await db.diningTable.update({where:{id:a.table.id},data:{active:false}});
+ await assert.rejects(()=>updateOnboarding(a.admin,{action:'check',step:'tables',checked:true}),/Completa/);
+ await updateOnboarding(a.admin,{action:'mode',takeoutOnly:true});
+ for(const step of start.steps)await updateOnboarding(a.admin,{action:'check',step:step.key,checked:true});
+ const complete=await updateOnboarding(a.admin,{action:'complete'});assert(complete.completedAt);assert(complete.ready);
+ assert.equal((await onboardingStatus(b.admin)).steps.filter(s=>s.done).length,0);
+ assert.equal(await db.order.count({where:{tenantId:a.t.id}}),0);
+ await db.product.updateMany({where:{tenantId:a.t.id},data:{available:false}});
+ assert.equal((await onboardingStatus(a.admin)).ready,false);
+ await assert.rejects(()=>updateOnboarding(a.admin,{action:'complete'}),/Completa/);
 });

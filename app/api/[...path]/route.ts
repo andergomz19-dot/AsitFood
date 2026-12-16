@@ -12,6 +12,7 @@ import * as loyalty from '@/lib/loyalty';
 import {businessMetrics} from '@/lib/business';
 import {analyzeMenu,publishMenu,menuImportStatus} from '@/lib/menu-import';
 import {studioStatus,generateStudio,applyStudio} from '@/lib/ai-studio';
+import {onboardingStatus,updateOnboarding} from '@/lib/onboarding';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 const json = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -107,6 +108,8 @@ async function handle(req: Request, { params }: {
         }
         if (path[0] === 'admin') {
             ops.permit(a, ['ADMIN']);
+            if(!post&&route==='admin/onboarding')return json(await onboardingStatus(a));
+            if(post&&route==='admin/onboarding')return json(await updateOnboarding(a,await req.json()));
             if(!post&&route==='admin/studio')return json(await studioStatus(a));
             if(post&&route==='admin/studio/generate'){limit('studio:'+tenantId,3,60000);return json(await generateStudio(a,await req.json()));}
             if(post&&route==='admin/studio/apply')return json(await applyStudio(a,await req.json()));

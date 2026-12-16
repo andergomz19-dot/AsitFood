@@ -1,0 +1,1 @@
+ALTER TABLE "Tenant" ADD COLUMN "onboardingChecks" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[], ADD COLUMN "onboardingTakeoutOnly" BOOLEAN NOT NULL DEFAULT false, ADD COLUMN "onboardingCompletedAt" TIMESTAMP(3);

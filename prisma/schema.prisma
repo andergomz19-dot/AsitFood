@@ -46,6 +46,9 @@ model Tenant {
   loyaltyCost Int @default(5)
   loyaltyReward String @default("Postre de la casa")
   loyaltyProfiles LoyaltyProfile[]
+  onboardingChecks String[] @default([])
+  onboardingTakeoutOnly Boolean @default(false)
+  onboardingCompletedAt DateTime?
   nextFolio Int @default(1)
   users User[]
   tables DiningTable[]

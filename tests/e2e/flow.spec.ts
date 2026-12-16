@@ -109,6 +109,14 @@ finally {
 test('QR real, pedido para llevar con respuesta perdida y aislamiento HTTP', async ({ browser, baseURL }) => { const slug = `e2e-${randomUUID().slice(0, 8)}`, otherSlug = `e2e-${randomUUID().slice(0, 8)}`; const make = async (s: string) => db.tenant.create({ data: { slug: s, name: s, users: { create: { name: 'Admin', email: 'admin@test.test', passwordHash: hashPassword('TestGastro2026!'), role: 'ADMIN' } }, tables: { create: { name: 'Mesa 01' } } }, include: { tables: true } }); const t = await make(slug), other = await make(otherSlug); const c = await db.category.create({ data: { tenantId: t.id, name: 'Platos' } }); await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Taco', price: 6500 } }); const o = test.info().project.use; const customer = await browser.newContext({ baseURL, viewport: o.viewport, isMobile: o.isMobile, hasTouch: o.hasTouch }); const staff = await browser.newContext({ baseURL, viewport: o.viewport, isMobile: o.isMobile, hasTouch: o.hasTouch }); try {
     const p = await customer.newPage(), a = await staff.newPage();
     await login(a, slug, 'admin@test.test');
+    await a.getByRole('button',{name:'Inicio guiado',exact:true}).click();
+    await expect(a.getByRole('heading',{name:'Tu restaurante, paso a paso'})).toBeVisible();
+    await a.getByRole('button',{name:'Confirmar paso revisado'}).click();
+    await expect(a.getByText('1/7',{exact:true})).toBeVisible();
+    await a.reload();
+    await a.getByRole('button',{name:'Inicio guiado',exact:true}).click();
+    await expect(a.getByText('1/7',{exact:true})).toBeVisible();
+    await expect(a.getByRole('heading',{name:'Crea tu menú',exact:true})).toBeVisible();
     const ownQr = await a.request.get(`/api/admin/qr/${t.tables[0].id}`);
     expect(ownQr.ok()).toBeTruthy();
     expect(ownQr.headers()['content-type']).toContain('image/png');
