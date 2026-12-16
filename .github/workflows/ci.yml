@@ -19,6 +19,7 @@ jobs:
       NEXTAUTH_URL: http://localhost:3000
       NEXTAUTH_SECRET: ci-only-not-a-production-secret-1234567890
       PUBLIC_BASE_URL: http://localhost:3000
+      MASTER_CONTROL_ENABLED: 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
