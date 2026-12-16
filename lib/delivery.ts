@@ -32,7 +32,7 @@ export async function deliveryChange(a:Actor,raw:unknown){
   await tx.delivery.update({where:{id:d.id},data:{state:'OUT',departedAt:new Date()}});
  }else if(v.action==='deliver'){
   requireThat(d.state==='OUT','El pedido debe estar en camino',409);
-  const token=d.account.orders[0]?.statusToken;requireThat(!d.proofRequired||(token&&v.code===proofCode(token)),'Código de entrega incorrecto',409);
+  requireThat(!d.proofRequired||v.method,'Indica el método recibido',400);const token=d.account.orders[0]?.statusToken;requireThat(!d.proofRequired||(token&&v.code===proofCode(token)),'Código de entrega incorrecto',409);
   const total=withDeliveryFee(d.account.orders.flatMap(o=>o.items),d.fee);requireThat(v.method!=='CASH'||v.cash===total,'El efectivo neto debe coincidir con el total del pedido',409);requireThat(v.cash===undefined||v.method==='CASH','Efectivo solo para método efectivo',400);
   await tx.delivery.update({where:{id:d.id},data:{state:'DELIVERED',deliveredAt:new Date(),proofVerifiedAt:d.proofRequired?new Date():null,declaredMethod:v.method??null,cashCollected:v.method==='CASH'?v.cash:null,latitude:null,longitude:null,locationAt:null}});
  }else if(v.action==='location'){

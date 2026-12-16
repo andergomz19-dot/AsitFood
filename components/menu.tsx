@@ -54,7 +54,7 @@ export function Menu({ slug, tableToken }: {
         const saved = JSON.parse(localStorage.getItem(key) || '{}');
         setCart(saved.cart || []);
         setAlias(saved.alias || '');
-        const pendingDelivery=JSON.parse(sessionStorage.getItem(key+':delivery')||'null') as Pending|null;setPending(pendingDelivery||saved.pending||null);if(pendingDelivery?.payload.delivery){setHome(true);setPhone(pendingDelivery.payload.delivery.phone);setAddress(pendingDelivery.payload.delivery.address);setInstructions(pendingDelivery.payload.delivery.instructions);setConsent(true);setPostal(pendingDelivery.payload.delivery.postalCode||'');}
+        const pendingDelivery=JSON.parse(sessionStorage.getItem(key+':delivery')||'null') as Pending|null;setPending(pendingDelivery||saved.pending||null);if(pendingDelivery?.payload.delivery){setHome(true);setPhone(pendingDelivery.payload.delivery.phone);setAddress(pendingDelivery.payload.delivery.address);setInstructions(pendingDelivery.payload.delivery.instructions);setConsent(true);setPostal(pendingDelivery.payload.delivery.postalCode||'');const date=pendingDelivery.payload.delivery.scheduledAt;if(date){const dt=new Date(date);setSchedule(new Date(+dt-dt.getTimezoneOffset()*60000).toISOString().slice(0,16));}}
         setConfirmations(saved.confirmations || []);
     }
     catch { /* storage may be blocked */ } setReady(true); }, [key]);
