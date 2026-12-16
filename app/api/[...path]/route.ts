@@ -10,6 +10,7 @@ import { id, money, reason, slug } from '@/lib/validation';
 import { upload } from '@/lib/storage';
 import * as loyalty from '@/lib/loyalty';
 import {businessMetrics} from '@/lib/business';
+import {analyzeMenu,publishMenu,menuImportStatus} from '@/lib/menu-import';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 const json = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -30,7 +31,7 @@ async function handle(req: Request, { params }: {
             const origin = req.headers.get('origin');
             const allowed = new URL(process.env.NEXTAUTH_URL || url.origin).origin;
             requireThat(origin === allowed, 'Origen no autorizado', 403);
-            if (!route.startsWith('admin/upload'))
+            if (!route.startsWith('admin/upload') && route!=='admin/menu-import/analyze')
                 requireThat(req.headers.get('content-type')?.startsWith('application/json'), 'Se requiere JSON', 415);
         }
         if (path[0] === 'public') {
@@ -105,6 +106,9 @@ async function handle(req: Request, { params }: {
         }
         if (path[0] === 'admin') {
             ops.permit(a, ['ADMIN']);
+            if(!post&&route==='admin/menu-import')return json(await menuImportStatus(a));
+            if(post&&route==='admin/menu-import/analyze'){requireThat(req.headers.get('content-type')?.startsWith('multipart/form-data'),'Se requiere una imagen',415);requireThat(Number(req.headers.get('content-length')||0)<=6*1024*1024,'Archivo demasiado grande',413);limit('menu-ai:'+tenantId,3,60000);const body=await req.formData();const file=body.get('file');requireThat(file instanceof File,'Selecciona una foto');return json(await analyzeMenu(a,file));}
+            if(post&&route==='admin/menu-import/publish')return json(await publishMenu(a,await req.json()),201);
             if(!post && route==='admin/addons'){const config=await db.tenant.findUniqueOrThrow({where:{id:tenantId},select:loyalty.settingsSelect});return json({config,loyalty:await loyalty.loyaltySummary(tenantId)});}
             if(post && route==='admin/addons'){const data=loyalty.settingsInput.parse(await req.json());return json(await ops.locked(tenantId,tx=>tx.tenant.update({where:{id:tenantId},data,select:loyalty.settingsSelect}),a));}
             if(!post && route==='admin/business'){const {from,to}=dates(url);return json(await businessMetrics(a,from,to));}

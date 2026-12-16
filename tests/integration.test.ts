@@ -7,6 +7,7 @@ import { hashPassword } from '../lib/password';
 import {profileAction,redeem,loyaltySummary} from '../lib/loyalty';
 import {locked} from '../lib/operations';
 import {businessMetrics} from '../lib/business';
+import {extractMenu,publishMenu,validatePhoto} from '../lib/menu-import';
 async function fixture() { const slug = `test-${randomUUID().slice(0, 8)}`; const t = await db.tenant.create({ data: { slug, name: slug, users: { create: [{ name: 'Admin', email: 'a@test.test', passwordHash: hashPassword('test-password'), role: 'ADMIN' }, { name: 'Caja', email: 'c@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Caja 2', email: 'c2@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Cocina', email: 'k@test.test', passwordHash: hashPassword('test-password'), role: 'KITCHEN' }] }, tables: { create: { name: 'Mesa 01' } } }, include: { users: true, tables: true } }); const c = await db.category.create({ data: { tenantId: t.id, name: 'Comida' } }); const p = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Plato', price: 12000 } }); const q = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Postre', price: 12500 } }); const a = (email: string): Actor => { const u = t.users.find(x => x.email === email)!; return { id: u.id, tenantId: t.id, role: u.role }; }; return { t, c, p, q, table: t.tables[0], admin: a('a@test.test'), cash: a('c@test.test'), cash2: a('c2@test.test'), kitchen: a('k@test.test') }; }
 const ids: string[] = [];
 test.after(async () => { for (const tenantId of ids) {
@@ -85,4 +86,19 @@ test('lealtad: visita pagada única, canje y reversión, aislamiento',async()=>{
  const report=await businessMetrics(a.admin,new Date(0),new Date(Date.now()+60000));assert.equal(report.currencies[0].total,12000);
  await cancel(a.admin,'payment',payment.id,'Anulación de prueba');assert.equal((await run('balance')).points,-1);assert.equal((await loyaltySummary(a.t.id)).redeemed,1);
  assert.equal((await businessMetrics(a.admin,new Date(0),new Date(Date.now()+60000))).currencies.length,0);
+});
+
+test('importar menú: extracción simulada, revisión, duplicados y aislamiento',async()=>{
+ const a=await setup(),b=await setup();
+ const png=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0,0,0,0,0]);
+ const fake:typeof fetch=async(_url,init)=>{const req=JSON.parse(String(init?.body));assert.equal(req.store,false);assert.equal(req.input[0].content[1].type,'input_image');return new Response(JSON.stringify({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({items:[{category:'Tacos',name:'Pastor',price:2500,description:'',warning:''},{category:'Tacos',name:'Bistec',price:null,description:'',warning:'Precio ilegible'}],warnings:[]})}]}]}),{status:200})};
+ const d=await extractMenu(png,'image/png','MXN','test-only',fake);assert.equal(d.items[0].price,2500);assert.equal(d.items[1].price,null);
+ assert.throws(()=>validatePhoto(png,'image/jpeg'),/válida/);
+ const data={currency:'MXN',items:[{category:'Tacos',name:'Pastor',description:'',price:2500}]};
+ assert.equal((await publishMenu(a.admin,data)).added,1);assert.equal((await publishMenu(a.admin,data)).skipped,1);
+ assert.equal((await publishMenu(a.admin,{...data,items:[{...data.items[0],price:9999}]})).skipped,1);
+ assert.equal((await db.product.findFirstOrThrow({where:{tenantId:a.t.id,name:'Pastor'}})).price,2500);
+ assert.equal(await db.product.count({where:{tenantId:b.t.id,name:'Pastor'}}),0);
+ await assert.rejects(()=>publishMenu(a.cash,data),/denegado/);await assert.rejects(()=>publishMenu(a.admin,{...data,currency:'USD'}),/moneda/);
+ await assert.rejects(()=>publishMenu(a.admin,{...data,items:[{...data.items[0],price:null}]}));
 });
