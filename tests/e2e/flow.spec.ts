@@ -131,9 +131,23 @@ test('QR real, pedido para llevar con respuesta perdida y aislamiento HTTP', asy
     expect((await p.request.get(`/api/public/${otherSlug}/status/${rows[0].statusToken}`)).status()).toBe(404);
     expect((await p.request.get('/api/accounts')).status()).toBe(401);
     expect((await p.request.get(`/api/public/${slug}/status/${rows[0].statusToken}`)).ok()).toBeTruthy();
+    await a.route('**/api/admin/menu-import',route=>route.fulfill({json:{configured:true,currency:'MXN'}}));
+    await a.route('**/api/admin/menu-import/analyze',route=>route.fulfill({json:{currency:'MXN',warnings:[],items:[{category:'Tacos',name:'Pastor IA',description:'',price:2500,warning:''},{category:'Tacos',name:'Bistec IA',description:'',price:null,warning:'Precio ilegible'}]}}));
+    await a.getByRole('button',{name:'Importar con IA'}).click();
+    await a.getByLabel('Foto de tu menú').setInputFiles({name:'carta.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1sAAAAASUVORK5CYII=','base64')});
+    await a.getByRole('button',{name:'Analizar foto con IA'}).click();
+    await expect(a.getByLabel('Platillo',{exact:true}).first()).toHaveValue('Pastor IA');
+    await expect(a.getByText('Precio ilegible',{exact:true})).toBeVisible();
+    await a.getByLabel('Precio',{exact:true}).last().fill('30.00');
+    await a.getByLabel(/Revisé los nombres/).check();
+    await a.getByRole('button',{name:'Publicar 2 productos'}).click();
+    await expect(a.getByText(/2 productos creados/)).toBeVisible();
+    expect(await db.product.count({where:{tenantId:t.id,name:{in:['Pastor IA','Bistec IA']}}})).toBe(2);
+    expect(await db.product.count({where:{tenantId:other.id,name:{in:['Pastor IA','Bistec IA']}}})).toBe(0);
+
 }
 finally {
     await Promise.all([customer.close(), staff.close()]);
     for (const tenantId of [t.id, other.id])
-        await db.$transaction(async (tx) => { await tx.orderItem.deleteMany({ where: { order: { tenantId } } }); await tx.order.deleteMany({ where: { tenantId } }); await tx.account.deleteMany({ where: { tenantId } }); await tx.product.deleteMany({ where: { tenantId } }); await tx.category.deleteMany({ where: { tenantId } }); await tx.diningTable.deleteMany({ where: { tenantId } }); await tx.user.deleteMany({ where: { tenantId } }); await tx.tenant.delete({ where: { id: tenantId } }); });
+        await db.$transaction(async (tx) => { await tx.audit.deleteMany({where:{tenantId}}); await tx.orderItem.deleteMany({ where: { order: { tenantId } } }); await tx.order.deleteMany({ where: { tenantId } }); await tx.account.deleteMany({ where: { tenantId } }); await tx.product.deleteMany({ where: { tenantId } }); await tx.category.deleteMany({ where: { tenantId } }); await tx.diningTable.deleteMany({ where: { tenantId } }); await tx.user.deleteMany({ where: { tenantId } }); await tx.tenant.delete({ where: { id: tenantId } }); });
 } });
