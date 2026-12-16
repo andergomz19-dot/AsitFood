@@ -4,6 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../lib/db';
 import { createOrder, advanceOrder, pay, openShift, closeShift, adminSave, accounts, kitchenOrders, kitchenMetrics, sales, suggestedSales, cancel, type Actor } from '../lib/operations';
 import { hashPassword } from '../lib/password';
+import {profileAction,redeem,loyaltySummary} from '../lib/loyalty';
+import {locked} from '../lib/operations';
+import {businessMetrics} from '../lib/business';
 async function fixture() { const slug = `test-${randomUUID().slice(0, 8)}`; const t = await db.tenant.create({ data: { slug, name: slug, users: { create: [{ name: 'Admin', email: 'a@test.test', passwordHash: hashPassword('test-password'), role: 'ADMIN' }, { name: 'Caja', email: 'c@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Caja 2', email: 'c2@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Cocina', email: 'k@test.test', passwordHash: hashPassword('test-password'), role: 'KITCHEN' }] }, tables: { create: { name: 'Mesa 01' } } }, include: { users: true, tables: true } }); const c = await db.category.create({ data: { tenantId: t.id, name: 'Comida' } }); const p = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Plato', price: 12000 } }); const q = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Postre', price: 12500 } }); const a = (email: string): Actor => { const u = t.users.find(x => x.email === email)!; return { id: u.id, tenantId: t.id, role: u.role }; }; return { t, c, p, q, table: t.tables[0], admin: a('a@test.test'), cash: a('c@test.test'), cash2: a('c2@test.test'), kitchen: a('k@test.test') }; }
 const ids: string[] = [];
 test.after(async () => { for (const tenantId of ids) {
@@ -65,4 +68,21 @@ test('SMART KITCHEN: timestamps persistentes, métricas y aislamiento',async()=>
  assert.equal((await kitchenMetrics(b.admin)).completed,0);await assert.rejects(()=>kitchenMetrics(a.cash),/denegado/);
  await openShift(a.cash,0);await pay(a.cash,{accountId:order.accountId,method:'CARD'});
  assert.equal((await kitchenMetrics(a.kitchen)).completed,1);assert.equal((await kitchenOrders(a.kitchen)).length,0);
+});
+
+test('lealtad: visita pagada única, canje y reversión, aislamiento',async()=>{
+ const a=await setup(),b=await setup();await db.tenant.update({where:{id:a.t.id},data:{loyaltyEnabled:true,loyaltyPoints:1,loyaltyCost:1,loyaltyReward:'Flan'}});
+ const credentials={phone:'+525500000001',password:'Prueba-segura-123'};
+ const run=(action:string)=>locked(a.t.id,tx=>profileAction(tx,a.t.id,{...credentials,action,...(action==='register'?{name:'Cliente prueba',consent:true}:{})}));
+ const p=await run('register');assert(p.code);assert.equal(p.points,0);
+ await assert.rejects(()=>locked(b.t.id,tx=>profileAction(tx,b.t.id,{...credentials,action:'balance'})),/no disponible/);
+ await createOrder(a.t.id,tableOrder(a,a.p.id));await finish(a.kitchen);await openShift(a.cash,0);
+ const account=(await accounts(a.cash))[0];const payment=await pay(a.cash,{accountId:account.id,method:'CARD',loyaltyCode:p.code});
+ assert.equal((await run('balance')).points,1);await assert.rejects(()=>pay(a.cash,{accountId:account.id,method:'CARD',loyaltyCode:p.code}),/cerrada/);
+ const r=await run('redeem');assert(r.code);const code=r.code;
+ const attempts=await Promise.allSettled([locked(a.t.id,tx=>redeem(tx,a.t.id,code,a.cash.id),a.cash),locked(a.t.id,tx=>redeem(tx,a.t.id,code,a.cash.id),a.cash)]);
+ assert.equal(attempts.filter(x=>x.status==='fulfilled').length,1);assert.equal((await run('balance')).points,0);
+ const report=await businessMetrics(a.admin,new Date(0),new Date(Date.now()+60000));assert.equal(report.currencies[0].total,12000);
+ await cancel(a.admin,'payment',payment.id,'Anulación de prueba');assert.equal((await run('balance')).points,-1);assert.equal((await loyaltySummary(a.t.id)).redeemed,1);
+ assert.equal((await businessMetrics(a.admin,new Date(0),new Date(Date.now()+60000))).currencies.length,0);
 });

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { accentInk, fireAccent, api, ApiError, requestUUID, errorText, usePoll, type Business, type Category, type Product, type State } from './client';
 import { Alert, Modal, StateBadge } from './ui';
 import { formatMoney } from '@/lib/money';
+import {Loyalty} from './loyalty';
 type CartLine = {
     productId: string;
     name: string;
@@ -31,7 +32,7 @@ type Confirmation = {
     token: string;
 };
 type MenuData = {
-    business: Business;
+    business: Business & {loyaltyEnabled?:boolean};
     table: {
         name: string;
         qrToken: string;
@@ -45,6 +46,7 @@ export function Menu({ slug, tableToken }: {
 }) {
     const key = `gastro:${slug}:${tableToken || 'takeout'}`;
     const featureRail = useRef<HTMLDivElement>(null);
+    const [loyaltyOpen,setLoyaltyOpen]=useState(false);
     const [menu, setMenu] = useState<MenuData | null>(null), [error, setError] = useState(''), [cart, setCart] = useState<CartLine[]>([]), [alias, setAlias] = useState(''), [pending, setPending] = useState<Pending | null>(null), [confirmations, setConfirmations] = useState<Confirmation[]>([]), [ready, setReady] = useState(false), [detail, setDetail] = useState<Product | null>(null), [quantity, setQuantity] = useState(1), [note, setNote] = useState(''), [cartOpen, setCartOpen] = useState(false), [status, setStatus] = useState<Confirmation | null>(null), [busy, setBusy] = useState(false), [category, setCategory] = useState(''), [query, setQuery] = useState('');
     useEffect(() => { try {
         const saved = JSON.parse(localStorage.getItem(key) || '{}');
@@ -134,6 +136,8 @@ export function Menu({ slug, tableToken }: {
         <div className="food-hero-top"><span className="food-location">{menu.table?.name || 'Para llevar'}</span><button className="food-cart-top" aria-label="Abrir carrito" onClick={() => setCartOpen(true)}>🛒 <span>{count}</span></button></div>
         <div className="food-identity">{menu.business.logo && <img src={menu.business.logo} alt={menu.business.name} className="food-logo" decoding="async"/>}<h1>{menu.business.name}</h1>{menu.business.menuWelcome && <p>{menu.business.menuWelcome}</p>}</div>
       </header>
+      {menu.business.loyaltyEnabled&&<section className="loyalty-banner"><div><strong>Club de lealtad</strong><p>Tu próxima visita puede tener premio.</p></div><button className="primary" onClick={()=>setLoyaltyOpen(true)}>Mis puntos</button></section>}
+      {loyaltyOpen&&<Loyalty slug={slug} close={()=>setLoyaltyOpen(false)}/>}
       <div className="food-sticky">
         <label className="food-search"><span aria-hidden="true">⌕</span><input aria-label="Buscar platillo" type="search" placeholder="Buscar platillo..." value={query} onChange={e=>setQuery(e.target.value)}/></label>
         <nav className="food-categories" aria-label="Categorías del menú"><button className={!category ? 'active' : 'secondary'} aria-pressed={!category} onClick={() => setCategory('')}>Todo</button>{menu.categories.map(c=><button key={c.id} className={category === c.id ? 'active' : 'secondary'} aria-pressed={category === c.id} onClick={()=>setCategory(c.id)}>{c.name}</button>)}</nav>

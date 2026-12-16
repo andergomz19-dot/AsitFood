@@ -8,6 +8,8 @@ import { AppError, requireThat } from '@/lib/errors';
 import * as ops from '@/lib/operations';
 import { id, money, reason, slug } from '@/lib/validation';
 import { upload } from '@/lib/storage';
+import * as loyalty from '@/lib/loyalty';
+import {businessMetrics} from '@/lib/business';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 const json = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -32,7 +34,7 @@ async function handle(req: Request, { params }: {
                 requireThat(req.headers.get('content-type')?.startsWith('application/json'), 'Se requiere JSON', 415);
         }
         if (path[0] === 'public') {
-            const business = await db.tenant.findUnique({ where: { slug: slug.parse(path[1]) }, select: { id: true, slug: true, name: true, logo: true, color: true, currency: true, menuAccent: true, menuWelcome: true, menuFeatured: true } });
+            const business = await db.tenant.findUnique({ where: { slug: slug.parse(path[1]) }, select: { id: true, slug: true, name: true, logo: true, color: true, currency: true, menuAccent: true, menuWelcome: true, menuFeatured: true, loyaltyEnabled:true } });
             requireThat(business, 'Restaurante no encontrado', 404);
             if (!post && path[2] === 'menu' && path.length === 3) {
                 const token = url.searchParams.get('table');
@@ -41,6 +43,7 @@ async function handle(req: Request, { params }: {
                 const categories = await db.category.findMany({ where: { tenantId: business.id, active: true }, orderBy: [{ position: 'asc' }, { name: 'asc' }], select: { id: true, name: true, products: { where: { tenantId: business.id }, orderBy: { name: 'asc' }, select: { id: true, name: true, description: true, price: true, available: true, photos: true, video: true, recommendationIds: true } } } });
                 return json({ business, table, categories });
             }
+            if(post && path[2]==='loyalty' && path.length===3){const input=loyalty.profileInput.parse(await req.json());limit('loyalty:'+business.id+':'+input.phone,6,60000);limit('loyalty-ip:'+business.id+':'+(req.headers.get('x-forwarded-for')?.split(',')[0]||'local'),30,60000);return json(await ops.locked(business.id,tx=>loyalty.profileAction(tx,business.id,input)));}
             if (post && path[2] === 'orders' && path.length === 3) {
                 limit(`order:${business.id}:${req.headers.get('x-forwarded-for')?.split(',')[0] || 'local'}`, 60, 60000);
                 return json(await ops.createOrder(business.id, await req.json()), 201);
@@ -72,7 +75,7 @@ async function handle(req: Request, { params }: {
                 db.diningTable.findMany({where:{tenantId,active:true},select:{id:true,name:true,qrToken:true,active:true},orderBy:{name:'asc'}}),
                 db.account.findMany({where:{tenantId,state:'OPEN'},include:{orders:{select:{id:true,folio:true,alias:true,state:true,createdAt:true,items:true},orderBy:{folio:'asc'}}},orderBy:{createdAt:'asc'}})
             ],{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
-            return json({tables,accounts});
+            const config=await db.tenant.findUniqueOrThrow({where:{id:tenantId},select:{loyaltyEnabled:true}});return json({tables,accounts,loyaltyEnabled:config.loyaltyEnabled});
         }
         if (!post && route === 'cash/catalog') {
             ops.permit(a, ['ADMIN', 'CASHIER']);
@@ -91,6 +94,7 @@ async function handle(req: Request, { params }: {
             const v = z.object({ counted: money }).parse(await req.json());
             return json(await ops.closeShift(a, v.counted));
         }
+        if(post && route==='cash/loyalty/redeem'){ops.permit(a,['ADMIN','CASHIER']);limit('redeem:'+a.id,20,60000);const v=z.object({code:loyalty.codeInput}).parse(await req.json());return json(await ops.locked(tenantId,tx=>loyalty.redeem(tx,tenantId,v.code,a.id),a));}
         if (post && route === 'cash/pay')
             return json(await ops.pay(a, await req.json()), 201);
         if (!post && path[0] === 'cash' && path[1] === 'receipt' && path.length === 3) {
@@ -101,6 +105,9 @@ async function handle(req: Request, { params }: {
         }
         if (path[0] === 'admin') {
             ops.permit(a, ['ADMIN']);
+            if(!post && route==='admin/addons'){const config=await db.tenant.findUniqueOrThrow({where:{id:tenantId},select:loyalty.settingsSelect});return json({config,loyalty:await loyalty.loyaltySummary(tenantId)});}
+            if(post && route==='admin/addons'){const data=loyalty.settingsInput.parse(await req.json());return json(await ops.locked(tenantId,tx=>tx.tenant.update({where:{id:tenantId},data,select:loyalty.settingsSelect}),a));}
+            if(!post && route==='admin/business'){const {from,to}=dates(url);return json(await businessMetrics(a,from,to));}
             if (!post && route === 'admin/data') {
                 const [business, categories, products, tables, users] = await Promise.all([db.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { name: true, slug: true, color: true, currency: true, menuAccent: true, menuWelcome: true, menuFeatured: true, logo: true } }), db.category.findMany({ where: { tenantId }, orderBy: { position: 'asc' } }), db.product.findMany({ where: { tenantId }, orderBy: { name: 'asc' } }), db.diningTable.findMany({ where: { tenantId }, orderBy: { name: 'asc' } }), db.user.findMany({ where: { tenantId }, select: { id: true, name: true, email: true, role: true, active: true } })]);
                 return json({ business, categories, products, tables, users });
