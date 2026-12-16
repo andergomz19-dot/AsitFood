@@ -10,6 +10,13 @@ test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, 
     await login(k, slug, 'cocina@test.test');
     await login(x, slug, 'caja@test.test');
     await p.goto(`/m/${slug}?table=${t.tables[0].qrToken}`);
+    await p.getByRole('searchbox', {name:'Buscar platillo'}).fill('Plato A');
+    await expect(p.locator('article').filter({hasText:'Plato A'})).toBeVisible();
+    await expect(p.locator('article').filter({hasText:'Plato B'})).toHaveCount(0);
+    await p.getByRole('searchbox', {name:'Buscar platillo'}).fill('');
+    await expect(p.locator('article').filter({hasText:'Plato B'})).toBeVisible();
+    expect(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();
+
     for (const product of ['Plato A', 'Plato B']) {
         await p.locator('article').filter({ hasText: product }).getByRole('button', { name: 'Ver y agregar' }).click();
         await p.getByRole('button', { name: 'Agregar al pedido' }).click();

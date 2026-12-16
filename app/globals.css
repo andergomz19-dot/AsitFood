@@ -59,3 +59,5 @@ body:has(.food-menu){background:#0c0c0e}
 @media(max-width:600px){.food-menu{padding:0 10px 145px}.food-hero{min-height:220px;padding:12px 14px 20px}.food-logo{height:90px}.food-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.food-card{border-radius:13px}.food-card-body{padding:9px;gap:6px}.food-card-body h3{font-size:.98rem}.food-description{font-size:.78rem}.food-price{font-size:1rem}.food-add{font-size:.76rem;padding:8px 5px}.food-bottom{gap:4px;flex-wrap:wrap}.food-bottom-nav{justify-content:space-around;width:100%;order:2}.food-bottom-nav button.secondary{min-height:40px}.food-checkout{width:100%;order:1;min-height:48px}.food-checkout small{display:inline;margin-left:6px}.food-section-title h2{font-size:1.25rem}}
 @media(max-width:350px){.food-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.food-menu *{scroll-behavior:auto!important}}
+
+.food-price{color:color-mix(in srgb,var(--accent) 62%,white)}.food-menu:has(.dialog[open]) .food-sticky{z-index:1}.food-menu .food-categories button:focus-visible,.food-menu .food-search:focus-within{outline:2px solid #ffd19e;outline-offset:2px}
