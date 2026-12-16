@@ -61,3 +61,22 @@ body:has(.food-menu){background:#0c0c0e}
 @media(prefers-reduced-motion:reduce){.food-menu *{scroll-behavior:auto!important}}
 
 .food-price{color:color-mix(in srgb,var(--accent) 62%,white)}.food-menu:has(.dialog[open]) .food-sticky{z-index:1}.food-menu .food-categories button:focus-visible,.food-menu .food-search:focus-within{outline:2px solid #ffd19e;outline-offset:2px}
+
+/* Editorial featured carousel. Touch scrolling without autoplay. */
+.food-featured{display:grid;gap:12px;margin:8px 0 20px;min-width:0}
+.food-featured-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.food-featured-heading h2{font-size:clamp(1.4rem,4vw,2rem);letter-spacing:-.04em}
+.food-featured-heading p{color:var(--muted);font-size:.85rem}
+.food-featured-kicker{font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#ffd19e}
+.food-featured-controls{display:flex;gap:6px}
+.food-featured-controls button{min-height:44px;width:44px;padding:0;font-size:1.8rem;border-radius:50%}
+.food-featured-rail{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,33%);gap:12px;overflow-x:auto;max-width:100%;scroll-snap-type:x mandatory;scrollbar-width:thin;scroll-padding:2px;padding:2px 2px 9px}
+.food-featured-card{position:relative;isolation:isolate;overflow:hidden;min-height:235px;display:flex;align-items:flex-end;scroll-snap-align:start;border-radius:20px;border:1px solid #49413b;background:#262222}
+.food-featured-card>img{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover}
+.food-featured-card::after{content:'';position:absolute;z-index:-1;inset:0;background:linear-gradient(0deg,#090909f5 0%,#101010bf 35%,#08080808 92%)}
+.food-featured-info{display:grid;gap:6px;padding:16px;width:100%;color:#fff}
+.food-featured-info h3{font-size:1.25rem;line-height:1.1}
+.food-featured-info strong{font-size:1.15rem;color:#fff}
+.food-featured-info button{justify-self:start;min-height:44px;border-radius:999px;font-size:.83rem}
+@media(max-width:800px){.food-featured-rail{grid-auto-columns:46%}}
+@media(max-width:600px){.food-featured-rail{grid-auto-columns:83%;gap:10px}.food-featured-card{min-height:225px}.food-featured-heading p{font-size:.8rem}}

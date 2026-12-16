@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { accentInk, api, ApiError, requestUUID, errorText, usePoll, type Business, type Category, type Product, type State } from './client';
 import { Alert, Modal, StateBadge } from './ui';
 import { formatMoney } from '@/lib/money';
@@ -42,6 +42,7 @@ export function Menu({ slug, tableToken }: {
     tableToken?: string;
 }) {
     const key = `gastro:${slug}:${tableToken || 'takeout'}`;
+    const featureRail = useRef<HTMLDivElement>(null);
     const [menu, setMenu] = useState<MenuData | null>(null), [error, setError] = useState(''), [cart, setCart] = useState<CartLine[]>([]), [alias, setAlias] = useState(''), [pending, setPending] = useState<Pending | null>(null), [confirmations, setConfirmations] = useState<Confirmation[]>([]), [ready, setReady] = useState(false), [detail, setDetail] = useState<Product | null>(null), [quantity, setQuantity] = useState(1), [note, setNote] = useState(''), [cartOpen, setCartOpen] = useState(false), [status, setStatus] = useState<Confirmation | null>(null), [busy, setBusy] = useState(false), [category, setCategory] = useState(''), [query, setQuery] = useState('');
     useEffect(() => { try {
         const saved = JSON.parse(localStorage.getItem(key) || '{}');
@@ -115,6 +116,13 @@ export function Menu({ slug, tableToken }: {
     const rgb = [1,3,5].map(i => parseInt(brand.slice(i,i+2),16));
     const accent = Math.max(...rgb) - Math.min(...rgb) < 35 || Math.max(...rgb) < 80 ? '#ff850e' : brand;
     const count = cart.reduce((n,i) => n + i.quantity, 0);
+    const availableWithPhotos = menu.categories.flatMap(c=>c.products).filter(p=>p.available && p.photos.length);
+    const categoryPicks = menu.categories.flatMap(c=>c.products.filter(p=>p.available && p.photos.length).slice(0,1));
+    const featured = [...categoryPicks,...availableWithPhotos.filter(p=>!categoryPicks.some(x=>x.id===p.id))].slice(0,6);
+    function moveFeatures(direction: number) {
+        const rail=featureRail.current;
+        if(rail) rail.scrollBy({left:direction*rail.clientWidth*.85,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+    }
     function openProduct(p: Product) { setDetail(p); setQuantity(1); setNote(''); }
     return <main className="food-menu" style={{ '--accent': accent, '--accent-ink': accentInk(accent), '--food-brand': brand } as CSSProperties}>
       <header id="menu-inicio" className="food-hero" style={cover ? { backgroundImage: 'linear-gradient(100deg, rgba(8,8,8,.94), rgba(8,8,8,.65)), url(' + JSON.stringify(cover) + ')' } : undefined}>
@@ -127,6 +135,10 @@ export function Menu({ slug, tableToken }: {
       </div>
       <div id="menu-productos" className="food-content stack"><div className="row justify-between"><h2>Explora el menú</h2><span className="muted text-sm">{categories.reduce((n,c)=>n+c.products.length,0)} opciones</span></div>
       <Alert message={error}/>{pending && <div className="notice">Pedido pendiente de confirmación. Abre el carrito y reintenta; no se duplicará.</div>}
+      {!search && !category && featured.length>0 && <section className="food-featured" aria-label="Especialidades recomendadas">
+        <div className="food-featured-heading"><div><span className="food-featured-kicker">Descubre algo delicioso</span><h2>Selección de la casa</h2><p>Explora una selección de nuestro menú.</p></div><div className="food-featured-controls"><button className="secondary" aria-label="Anterior recomendación" onClick={()=>moveFeatures(-1)}>‹</button><button className="secondary" aria-label="Siguiente recomendación" onClick={()=>moveFeatures(1)}>›</button></div></div>
+        <div ref={featureRail} className="food-featured-rail" tabIndex={0} aria-label="Carrusel de platillos">{featured.map(p=><div className="food-featured-card" key={p.id}><img src={p.photos[0]} alt={p.name} loading="lazy" decoding="async"/><div className="food-featured-info"><span className="food-featured-kicker">Recomendación</span><h3>{p.name}</h3><strong>{formatMoney(p.price,currency)}</strong><button className="primary" aria-label={'Elegir '+p.name} disabled={!!pending || !ready} onClick={()=>openProduct(p)}>Elegir platillo <span aria-hidden="true">＋</span></button></div></div>)}</div>
+      </section>}
       {!categories.length && <p className="food-empty">No encontramos platillos. Prueba otra búsqueda o categoría.</p>}
       {categories.map(c => <section key={c.id} className="food-section"><div className="food-section-title"><h2>{c.name}</h2><span>{c.products.length}</span></div><div className="food-grid">{c.products.map(p => <article className="food-card" key={p.id}>
         <div className="food-media">{p.photos[0] ? <img loading="lazy" decoding="async" src={p.photos[0]} alt={p.name} className="product-photo"/> : <div className="food-placeholder" aria-label="Sin fotografía">🍽</div>}{!p.available && <span className="food-sold">Agotado</span>}{p.photos.length>1 && <span className="food-photo-count">{p.photos.length} fotos</span>}</div>

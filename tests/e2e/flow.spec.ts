@@ -3,14 +3,19 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../../lib/db';
 import { hashPassword } from '../../lib/password';
 async function login(page: Page, slug: string, email: string) { await page.goto('/login'); await page.getByLabel('Identificador del negocio').fill(slug); await page.getByLabel('Correo electrónico').fill(email); await page.getByLabel('Contraseña').fill('TestGastro2026!'); await page.getByRole('button', { name: 'Entrar', exact: true }).click(); await expect(page).toHaveURL(/\/panel/); }
-test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, baseURL }) => { const slug = `e2e-${randomUUID().slice(0, 8)}`; const t = await db.tenant.create({ data: { slug, name: 'Restaurante prueba', tables: { create: { name: 'Mesa 01' } }, users: { create: [{ name: 'Cocina', email: 'cocina@test.test', passwordHash: hashPassword('TestGastro2026!'), role: 'KITCHEN' }, { name: 'Caja', email: 'caja@test.test', passwordHash: hashPassword('TestGastro2026!'), role: 'CASHIER' }] } }, include: { tables: true } }); const c = await db.category.create({ data: { tenantId: t.id, name: 'Platos' } }); await db.product.createMany({ data: [{ tenantId: t.id, categoryId: c.id, name: 'Plato A', price: 12000 }, { tenantId: t.id, categoryId: c.id, name: 'Plato B', price: 12500 }] }); const options = test.info().project.use; const customer = await browser.newContext({ baseURL, viewport: options.viewport, isMobile: options.isMobile, hasTouch: options.hasTouch }); const kitchen = await browser.newContext({ baseURL, viewport: options.viewport, isMobile: options.isMobile, hasTouch: options.hasTouch }); const cash = await browser.newContext({ baseURL, viewport: options.viewport, isMobile: options.isMobile, hasTouch: options.hasTouch }); try {
+test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, baseURL }) => { const slug = `e2e-${randomUUID().slice(0, 8)}`; const t = await db.tenant.create({ data: { slug, name: 'Restaurante prueba', tables: { create: { name: 'Mesa 01' } }, users: { create: [{ name: 'Cocina', email: 'cocina@test.test', passwordHash: hashPassword('TestGastro2026!'), role: 'KITCHEN' }, { name: 'Caja', email: 'caja@test.test', passwordHash: hashPassword('TestGastro2026!'), role: 'CASHIER' }] } }, include: { tables: true } }); const c = await db.category.create({ data: { tenantId: t.id, name: 'Platos' } }); await db.product.createMany({ data: [{ tenantId: t.id, categoryId: c.id, name: 'Plato A', price: 12000, photos: ['/brand/asit-food-icon.webp'] }, { tenantId: t.id, categoryId: c.id, name: 'Plato B', price: 12500 }] }); const options = test.info().project.use; const customer = await browser.newContext({ baseURL, viewport: options.viewport, isMobile: options.isMobile, hasTouch: options.hasTouch }); const kitchen = await browser.newContext({ baseURL, viewport: options.viewport, isMobile: options.isMobile, hasTouch: options.hasTouch }); const cash = await browser.newContext({ baseURL, viewport: options.viewport, isMobile: options.isMobile, hasTouch: options.hasTouch }); try {
     const p = await customer.newPage();
     const k = await kitchen.newPage();
     const x = await cash.newPage();
     await login(k, slug, 'cocina@test.test');
     await login(x, slug, 'caja@test.test');
     await p.goto(`/m/${slug}?table=${t.tables[0].qrToken}`);
+    await expect(p.getByRole('region',{name:'Especialidades recomendadas'})).toBeVisible();
+    await p.getByRole('button',{name:'Elegir Plato A',exact:true}).click();
+    await expect(p.getByRole('heading',{name:'Plato A',exact:true}).last()).toBeVisible();
+    await p.getByRole('button',{name:'Cerrar ventana'}).click();
     await p.getByRole('searchbox', {name:'Buscar platillo'}).fill('Plato A');
+    await expect(p.getByRole('region',{name:'Especialidades recomendadas'})).toHaveCount(0);
     await expect(p.locator('article').filter({hasText:'Plato A'})).toBeVisible();
     await expect(p.locator('article').filter({hasText:'Plato B'})).toHaveCount(0);
     await p.getByRole('searchbox', {name:'Buscar platillo'}).fill('');

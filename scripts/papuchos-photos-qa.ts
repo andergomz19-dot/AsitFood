@@ -11,6 +11,23 @@ const images = [
   ['Taco de bistec','taco-de-bistec.webp'],
   ['Taco de suadero','taco-de-suadero.webp'],
   ['Torta de pastor','torta-de-pastor.webp']
+,
+  ["Taco de longaniza","taco-de-longaniza.webp"],
+  ["Taco campechano","taco-campechano.webp"],
+  ["Taco de lengua","taco-de-lengua.webp"],
+  ["Taco de tripa","taco-de-tripa.webp"],
+  ["Quesadilla","quesadilla.webp"],
+  ["Volcán de bistec","volcan-de-bistec.webp"],
+  ["Papas con queso","papas-con-queso.webp"],
+  ["Combo taquero","combo-taquero.webp"],
+  ["Combo individual","combo-individual.webp"],
+  ["Paquete familiar","paquete-familiar.webp"],
+  ["Agua de jamaica","agua-de-jamaica.webp"],
+  ["Refresco","refresco.webp"],
+  ["Agua natural","agua-natural.webp"],
+  ["Guacamole","guacamole.webp"],
+  ["Cebollitas asadas","cebollitas-asadas.webp"],
+  ["Arroz con leche","arroz-con-leche.webp"]
 ] as const;
 async function main(){
   if(process.env.RAILWAY_ENVIRONMENT_NAME !== 'QA' || process.env.RAILWAY_PROJECT_NAME !== 'ASIT FOOD') throw new Error('Fotos ficticias exclusivas de ASIT FOOD QA');
@@ -19,7 +36,8 @@ async function main(){
   const actor = {id:admin.id,tenantId:tenant.id,role:admin.role};
   let uploaded=0, kept=0;
   for(const [name,filename] of images){
-    const p=await db.product.findFirstOrThrow({where:{tenantId:tenant.id,name}});
+    const p=await db.product.findFirst({where:{tenantId:tenant.id,name}});
+    if(!p){console.log('PAPUCHOS PHOTO SKIP: '+name+' no existe');continue;}
     if(p.photos.length){kept++;continue;}
     const bytes=await readFile('scripts/fixtures/papuchos-photos/'+filename);
     const result=await upload(tenant.id,new File([new Uint8Array(bytes)],filename,{type:'image/webp'}));
