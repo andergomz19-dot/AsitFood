@@ -102,6 +102,7 @@ model Product {
   photos String[] @default([])
   video String?
   items OrderItem[]
+  recommendationIds String[] @default([])
   @@index([tenantId,categoryId])
 }
 model Account {
@@ -149,6 +150,7 @@ model OrderItem {
   unitPrice Int
   quantity Int
   note String @default("")
+  suggestedBy String?
 }
 model Shift {
   id String @id @default(cuid())

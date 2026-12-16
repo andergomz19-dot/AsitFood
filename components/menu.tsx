@@ -9,6 +9,7 @@ type CartLine = {
     price: number;
     quantity: number;
     note: string;
+    suggestedBy?: string;
 };
 type Payload = {
     requestKey: string;
@@ -19,6 +20,7 @@ type Payload = {
         productId: string;
         quantity: number;
         note: string;
+        suggestedBy?: string;
     }[];
 };
 type Pending = {
@@ -64,7 +66,7 @@ export function Menu({ slug, tableToken }: {
         setError('Escribe el nombre para recoger el pedido');
         return;
     } let next: Pending; try {
-        next = pending || { payload: { requestKey: uuid(), mode: menu.table ? 'TABLE' : 'TAKEOUT', ...(tableToken ? { tableToken } : {}), alias: alias.trim(), items: cart.map(({ productId, quantity, note }) => ({ productId, quantity, note })) } };
+        next = pending || { payload: { requestKey: uuid(), mode: menu.table ? 'TABLE' : 'TAKEOUT', ...(tableToken ? { tableToken } : {}), alias: alias.trim(), items: cart.map(({ productId, quantity, note, suggestedBy }) => ({ productId, quantity, note, ...(suggestedBy ? {suggestedBy}: {}) })) } };
     }
     catch {
         setError('No se pudo generar una clave segura de pedido');
@@ -115,6 +117,10 @@ export function Menu({ slug, tableToken }: {
     const brand = menu.business.color;
     const accent = fireAccent(brand,menu.business.menuAccent);
     const count = cart.reduce((n,i) => n + i.quantity, 0);
+    const allProducts=menu.categories.flatMap(c=>c.products);
+    const suggestions: {product:Product;source:string}[]=[];
+    for(const line of cart){const source=allProducts.find(p=>p.id===line.productId && p.available);for(const id of source?.recommendationIds || []){const product=allProducts.find(p=>p.id===id && p.available);if(product && !cart.some(x=>x.productId===id) && !suggestions.some(x=>x.product.id===id))suggestions.push({product,source:line.productId});}}
+    function addSuggestion(p:Product,source:string){if(pending||busy)return;setCart(prev=>prev.length>=100||prev.some(x=>x.productId===p.id)||!prev.some(x=>x.productId===source)?prev:[...prev,{productId:p.id,name:p.name,price:p.price,quantity:1,note:'',suggestedBy:source}]);}
     const availableWithPhotos = menu.categories.flatMap(c=>c.products).filter(p=>p.available && p.photos.length);
     const categoryPicks = menu.categories.flatMap(c=>c.products.filter(p=>p.available && p.photos.length).slice(0,1));
     const featured = [...categoryPicks,...availableWithPhotos.filter(p=>!categoryPicks.some(x=>x.id===p.id))].slice(0,6);
@@ -145,7 +151,7 @@ export function Menu({ slug, tableToken }: {
       </article>)}</div></section>)}
       <div className="food-credit">Powered by ASIT FOOD · ASIT TECH</div></div>
       <div className="bottom food-bottom"><nav aria-label="Navegación del menú" className="food-bottom-nav"><button className="secondary" onClick={()=>document.getElementById('menu-inicio')?.scrollIntoView({behavior:'smooth'})}><span aria-hidden="true">⌂</span>Inicio</button><button className="secondary" onClick={()=>document.getElementById('menu-productos')?.scrollIntoView({behavior:'smooth'})}><span aria-hidden="true">☷</span>Menú</button><button className="secondary" onClick={()=>confirmations.length ? setStatus(confirmations[0]) : setCartOpen(true)}><span aria-hidden="true">◎</span>Mis pedidos</button></nav><button className="primary food-checkout" onClick={()=>setCartOpen(true)}><span aria-hidden="true">🛒</span><span>Mi pedido · {count} productos <small>{formatMoney(total,currency)}</small></span><span aria-hidden="true">›</span></button></div>{detail && <Modal title={detail.name} close={() => setDetail(null)}><div className="stack">{detail.photos.map(p => <img className="rounded-xl w-full max-h-64 object-cover" loading="lazy" src={p} key={p} alt={detail.name}/>)}{detail.video && <video controls playsInline preload="none" src={detail.video} className="w-full rounded-xl"/>}<p>{detail.description}</p><strong>{formatMoney(detail.price, currency)}</strong><label>Cantidad<input type="number" min="1" max="99" value={quantity} onChange={e => setQuantity(Number(e.target.value))}/></label><label>Notas del platillo<textarea maxLength={300} value={note} onChange={e => setNote(e.target.value)} placeholder="Ej. sin cebolla"/></label><button disabled={!Number.isInteger(quantity) || quantity < 1 || quantity > 99 || cart.length >= 100} className="primary" onClick={() => { setCart([...cart, { productId: detail.id, name: detail.name, price: detail.price, quantity, note }]); setDetail(null); }}>Agregar al pedido</button></div></Modal>}{cartOpen && <Modal title="Mi pedido" close={() => setCartOpen(false)}><div className="stack"><Alert message={error}/>{cart.map((i, index) => <div key={index} className="card stack"><div className="row justify-between"><strong>{i.name}</strong><span>{formatMoney(i.price * i.quantity, currency)}</span></div><label>Cantidad<input type="number" min="1" max="99" value={i.quantity} disabled={!!pending} onChange={e => { const n = Number(e.target.value); if (n >= 1 && n <= 99 && Number.isInteger(n))
-        setCart(cart.map((x, j) => j === index ? { ...x, quantity: n } : x)); }}/></label><label>Notas<textarea disabled={!!pending} maxLength={300} value={i.note} onChange={e => setCart(cart.map((x, j) => j === index ? { ...x, note: e.target.value } : x))}/></label><button className="secondary" disabled={!!pending} onClick={() => setCart(cart.filter((_, j) => j !== index))}>Quitar</button></div>)}{!cart.length && !pending && <p>Tu carrito está vacío.</p>}<label>{menu.table ? 'Alias (opcional)' : 'Nombre para recoger'}<input value={alias} maxLength={100} disabled={!!pending} onChange={e => setAlias(e.target.value)}/></label><p className="money">{formatMoney(total, currency)}</p><p className="muted">El precio final se valida al enviar.</p><button className="primary" disabled={busy || (!cart.length && !pending)} onClick={() => void send()}>{busy ? 'Enviando…' : pending ? 'Reintentar pedido' : 'Enviar orden'}</button></div></Modal>}{status && <Modal title={`Pedido #${status.folio}`} close={() => setStatus(null)}><div className="stack"><div className="success">Tu pedido fue recibido.</div><select aria-label="Mis pedidos" value={status.token} onChange={e => setStatus(confirmations.find(c => c.token === e.target.value) || status)}>{confirmations.map(c => <option key={c.token} value={c.token}>Pedido #{c.folio}</option>)}</select><OrderStatus key={status.token} slug={slug} token={status.token}/></div></Modal>}</main>;
+        setCart(cart.map((x, j) => j === index ? { ...x, quantity: n } : x)); }}/></label><label>Notas<textarea disabled={!!pending} maxLength={300} value={i.note} onChange={e => setCart(cart.map((x, j) => j === index ? { ...x, note: e.target.value } : x))}/></label><button className="secondary" disabled={!!pending} onClick={() => setCart(cart.filter((_, j) => j !== index))}>Quitar</button></div>)}{!cart.length && !pending && <p>Tu carrito está vacío.</p>}{!pending && suggestions.length>0 && <section className="upsell-section" aria-label="Complementa tu pedido"><div><span className="food-featured-kicker">Un toque extra</span><h2>Complementa tu pedido</h2><p className="muted text-sm">Opcional, tú eliges qué agregar.</p></div>{suggestions.slice(0,4).map(({product:p,source})=><div className="upsell-card" key={p.id}>{p.photos[0] && <img src={p.photos[0]} alt="" loading="lazy"/>}<div><strong>{p.name}</strong><p className="food-price">{formatMoney(p.price,currency)}</p></div><button className="primary" aria-label={'Agregar complemento '+p.name} disabled={busy||cart.length>=100} onClick={()=>addSuggestion(p,source)}>＋</button></div>)}</section>}<label>{menu.table ? 'Alias (opcional)' : 'Nombre para recoger'}<input value={alias} maxLength={100} disabled={!!pending} onChange={e => setAlias(e.target.value)}/></label><p className="money">{formatMoney(total, currency)}</p><p className="muted">El precio final se valida al enviar.</p><button className="primary" disabled={busy || (!cart.length && !pending)} onClick={() => void send()}>{busy ? 'Enviando…' : pending ? 'Reintentar pedido' : 'Enviar orden'}</button></div></Modal>}{status && <Modal title={`Pedido #${status.folio}`} close={() => setStatus(null)}><div className="stack"><div className="success">Tu pedido fue recibido.</div><select aria-label="Mis pedidos" value={status.token} onChange={e => setStatus(confirmations.find(c => c.token === e.target.value) || status)}>{confirmations.map(c => <option key={c.token} value={c.token}>Pedido #{c.folio}</option>)}</select><OrderStatus key={status.token} slug={slug} token={status.token}/></div></Modal>}</main>;
 }
 function OrderStatus({ slug, token }: {
     slug: string;

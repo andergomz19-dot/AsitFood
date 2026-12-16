@@ -38,7 +38,7 @@ async function handle(req: Request, { params }: {
                 const token = url.searchParams.get('table');
                 const table = token ? await db.diningTable.findFirst({ where: { tenantId: business.id, qrToken: token, active: true }, select: { name: true, qrToken: true } }) : null;
                 requireThat(!token || table, 'Mesa no disponible', 404);
-                const categories = await db.category.findMany({ where: { tenantId: business.id, active: true }, orderBy: [{ position: 'asc' }, { name: 'asc' }], select: { id: true, name: true, products: { where: { tenantId: business.id }, orderBy: { name: 'asc' }, select: { id: true, name: true, description: true, price: true, available: true, photos: true, video: true } } } });
+                const categories = await db.category.findMany({ where: { tenantId: business.id, active: true }, orderBy: [{ position: 'asc' }, { name: 'asc' }], select: { id: true, name: true, products: { where: { tenantId: business.id }, orderBy: { name: 'asc' }, select: { id: true, name: true, description: true, price: true, available: true, photos: true, video: true, recommendationIds: true } } } });
                 return json({ business, table, categories });
             }
             if (post && path[2] === 'orders' && path.length === 3) {
@@ -118,6 +118,7 @@ async function handle(req: Request, { params }: {
                 const v = z.object({ kind: z.enum(['order', 'payment']), targetId: id, reason }).parse(await req.json());
                 return json(await ops.cancel(a, v.kind, v.targetId, v.reason));
             }
+            if (!post && route === 'admin/suggested-sales') { const {from,to}=dates(url); return json(await ops.suggestedSales(a,from,to)); }
             if (!post && (route === 'admin/sales' || route === 'admin/sales.csv')) {
                 const { from, to } = dates(url);
                 const rows = await ops.sales(a, from, to);
@@ -132,7 +133,7 @@ async function handle(req: Request, { params }: {
                 return json(await db.shift.findMany({ where: { tenantId, closedAt: { gte: from, lt: to } }, include: { user: { select: { name: true } } }, orderBy: { closedAt: 'desc' } }));
             }
             if (!post && route === 'admin/audit') {
-                return json(await db.audit.findMany({ where: { tenantId }, include: { user: { select: { name: true } } }, orderBy: { createdAt: 'desc' }, take: 200 }));
+                return json(await db.audit.findMany({ where: { tenantId, action: {in:['CANCEL_ORDER','CANCEL_PAYMENT']} }, include: { user: { select: { name: true } } }, orderBy: { createdAt: 'desc' }, take: 200 }));
             }
         }
         throw new AppError(404, 'Ruta no encontrada');

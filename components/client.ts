@@ -38,6 +38,7 @@ export type Product = {
     photos: string[];
     video: string | null;
     categoryId: string;
+    recommendationIds: string[];
 };
 export type Category = {
     id: string;

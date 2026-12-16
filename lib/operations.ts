@@ -37,7 +37,7 @@ export async function createOrder(tenantId: string, raw: unknown, actor?: Actor)
         const table = input.mode === 'TABLE' ? await tx.diningTable.findFirst({ where: { tenantId, qrToken: input.tableToken, active: true } }) : null;
         requireThat(input.mode === 'TAKEOUT' || table, 'Mesa no disponible', 404);
         const products = await tx.product.findMany({ where: { tenantId, id: { in: input.items.map(i => i.productId) }, available: true, category: { tenantId, active: true } } });
-        const items = input.items.map(i => { const p = products.find(p => p.id === i.productId); requireThat(p, 'Un producto ya no está disponible', 409); return { productId: p.id, name: p.name, unitPrice: p.price, quantity: i.quantity, note: i.note }; });
+        const items = input.items.map(i => { const p = products.find(p => p.id === i.productId); requireThat(p, 'Un producto ya no está disponible', 409); return { productId: p.id, name: p.name, unitPrice: p.price, quantity: i.quantity, note: i.note, suggestedBy: !actor && i.suggestedBy && i.suggestedBy !== p.id && input.items.some(x=>x.productId===i.suggestedBy) && products.some(source=>source.id===i.suggestedBy && source.recommendationIds.includes(p.id)) ? i.suggestedBy : null }; });
         let account = table ? await tx.account.findFirst({ where: { tenantId, tableId: table.id, state: 'OPEN' } }) : null;
         if (!account)
             account = await tx.account.create({ data: { tenantId, tableId: table?.id, reference: table?.name ?? input.alias, mode: input.mode, currency: tenant.currency } });
@@ -134,6 +134,7 @@ export async function adminSave(actor: Actor, raw: unknown) {
                     requireThat(await tx.asset.findFirst({ where: { tenantId, id: input.video.split('/').pop(), mime: { startsWith: 'video/' } } }), 'Video inválido');
                 const { type: _, id, ...values } = input;
                 void _;
+                if(input.recommendationIds !== undefined){const ids=[...new Set(input.recommendationIds)];requireThat(!id || !ids.includes(id),'No puedes recomendar el mismo producto');requireThat(await tx.product.count({where:{tenantId,id:{in:ids}}})===ids.length,'Complemento no pertenece al negocio',403);values.recommendationIds=ids;}
                 if (id) {
                     requireThat(await tx.product.findFirst({ where: { id, tenantId } }), 'Producto no encontrado', 404);
                     return tx.product.update({ where: { id }, data: values });
@@ -158,4 +159,5 @@ export async function adminSave(actor: Actor, raw: unknown) {
     }, actor);
 }
 export async function sales(actor: Actor, from: Date, to: Date) { permit(actor, ['ADMIN']); return db.payment.findMany({ where: { tenantId: actor.tenantId, voidedAt: null, account: { state: 'PAID' }, createdAt: { gte: from, lt: to } }, include: { account: { select: { reference: true } }, user: { select: { name: true } } }, orderBy: { createdAt: 'desc' } }); }
+export async function suggestedSales(actor: Actor, from: Date, to: Date) { permit(actor,['ADMIN']); const rows=await db.payment.findMany({where:{tenantId:actor.tenantId,voidedAt:null,account:{tenantId:actor.tenantId,state:'PAID'},createdAt:{gte:from,lt:to}},select:{currency:true,account:{select:{orders:{where:{tenantId:actor.tenantId,state:'READY'},select:{items:{where:{suggestedBy:{not:null}},select:{name:true,unitPrice:true,quantity:true}}}}}}}}); const totals=new Map<string,{currency:string;total:number;units:number;accounts:number}>(); for(const row of rows){const items=row.account.orders.flatMap(o=>o.items);if(!items.length)continue;const t=totals.get(row.currency) || {currency:row.currency,total:0,units:0,accounts:0};t.total+=items.reduce((n,i)=>n+i.unitPrice*i.quantity,0);t.units+=items.reduce((n,i)=>n+i.quantity,0);t.accounts++;totals.set(row.currency,t);}return [...totals.values()]; }
 export type OrderInput = z.infer<typeof orderInput>;
