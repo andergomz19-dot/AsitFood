@@ -14,7 +14,7 @@ type Data = {
     users: Staff[];
 };
 const currencies = ['MXN', 'USD', 'EUR', 'CAD', 'BRL', 'COP', 'ARS', 'PEN', 'GBP'];
-const roleNames = { ADMIN: 'Admin', KITCHEN: 'Cocina', CASHIER: 'Caja' };
+const roleNames = { ADMIN: 'Admin', KITCHEN: 'Cocina', CASHIER: 'Caja', DRIVER:'Repartidor' };
 type Edit = {
     kind: 'category';
     value?: Category;

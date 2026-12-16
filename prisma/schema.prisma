@@ -9,6 +9,7 @@ enum Role {
   ADMIN
   KITCHEN
   CASHIER
+  DRIVER
 }
 enum OrderState {
   NEW
@@ -55,6 +56,7 @@ model Tenant {
   allowBusiness Boolean @default(true)
   allowLoyalty Boolean @default(true)
   allowAI Boolean @default(true)
+  deliveryEnabled Boolean @default(false)
   nextFolio Int @default(1)
   users User[]
   tables DiningTable[]
@@ -135,6 +137,7 @@ model Account {
   closedAt DateTime?
   orders Order[]
   payment Payment?
+  delivery Delivery?
   @@index([tenantId,state])
 }
 model Order {
@@ -277,4 +280,28 @@ model MasterAudit {
   detail String
   createdAt DateTime @default(now())
   @@index([tenantId,createdAt])
+}
+
+enum DeliveryState {
+  WAITING
+  ASSIGNED
+  OUT
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+model Delivery {
+  id String @id @default(cuid())
+  accountId String @unique
+  account Account @relation(fields:[accountId],references:[id],onDelete:Cascade)
+  phone String
+  address String
+  instructions String @default("")
+  state DeliveryState @default(WAITING)
+  driverId String?
+  assignedAt DateTime?
+  departedAt DateTime?
+  deliveredAt DateTime?
+  failureReason String?
+  @@index([driverId,state])
 }

@@ -75,9 +75,13 @@ export type Order = {
     account: {
         reference: string;
         mode: 'TABLE' | 'TAKEOUT';
+        delivery?:{state:DeliveryState}|null;
     };
 };
+export type DeliveryState='WAITING'|'ASSIGNED'|'OUT'|'DELIVERED'|'FAILED'|'CANCELLED';
+export const deliveryLabels:Record<DeliveryState,string>={WAITING:'Por asignar',ASSIGNED:'Asignado',OUT:'En camino',DELIVERED:'Entregado',FAILED:'Incidencia',CANCELLED:'Cancelado'};
 export type Account = {
+    delivery?:{state:DeliveryState}|null;
     id: string;
     tableId: string | null;
     reference: string;
@@ -129,7 +133,7 @@ export type Staff = {
     id: string;
     name: string;
     email: string;
-    role: 'ADMIN' | 'KITCHEN' | 'CASHIER';
+    role: 'ADMIN' | 'KITCHEN' | 'CASHIER' | 'DRIVER';
     active: boolean;
 };
 export type Me = {

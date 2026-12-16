@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../lib/db';
 import { createOrder, advanceOrder, pay, openShift, closeShift, adminSave, accounts, kitchenOrders, kitchenMetrics, sales, suggestedSales, cancel, type Actor } from '../lib/operations';
 import { hashPassword } from '../lib/password';
+import {deliveryBoard,deliveryChange,setDeliveryEnabled} from '../lib/delivery';
 import {profileAction,redeem,loyaltySummary} from '../lib/loyalty';
 import {locked} from '../lib/operations';
 import {businessMetrics} from '../lib/business';
@@ -165,4 +166,26 @@ test('OpenAI: diagnóstico seguro de credencial, cuota y modelo',async()=>{
  for(const [status,code,pattern] of [[401,'invalid_api_key',/rechazó la clave/],[429,'insufficient_quota',/saldo o cuota/],[404,'model_not_found',/no tiene acceso/],[400,'invalid_request_error',/parámetros/]] as const){
   await assert.rejects(()=>providerFailure(new Response(JSON.stringify({error:{code,message:'NEVER_SHOW_SECRET'}}),{status}),'test'),e=>e instanceof Error&&pattern.test(e.message)&&!e.message.includes('NEVER_SHOW_SECRET'));
  }
+});
+
+test('reparto propio: aislamiento, cocina, entrega y cobro',async()=>{
+ const a=await setup(),b=await setup();
+ const make=async(t:string)=>{const u=await db.user.create({data:{tenantId:t,email:randomUUID()+'@test.test',name:'Repartidor prueba',role:'DRIVER',passwordHash:hashPassword('test-password')}});return {id:u.id,tenantId:t,role:u.role}};
+ const driver=await make(a.t.id),other=await make(a.t.id),foreign=await make(b.t.id);
+ const payload={requestKey:randomUUID(),mode:'TAKEOUT',alias:'Cliente',items:[item(a.p.id)],delivery:{phone:'+525500000001',address:'Calle prueba 123',instructions:'',consent:true}};
+ await assert.rejects(()=>createOrder(a.t.id,payload),/no disponible/);await setDeliveryEnabled(a.admin,true);
+ const result=await createOrder(a.t.id,payload);assert.deepEqual(await createOrder(a.t.id,payload),result);
+ const d=(await deliveryBoard(a.cash)).rows[0];assert(d);assert.equal((await deliveryBoard(driver)).rows.length,0);
+ await assert.rejects(()=>deliveryChange(a.admin,{action:'assign',id:d.id,driverId:foreign.id}),/no disponible/);
+ await deliveryChange(a.admin,{action:'assign',id:d.id,driverId:driver.id});
+ assert.equal((await deliveryBoard(driver)).rows.length,1);assert.equal((await deliveryBoard(other)).rows.length,0);
+ await assert.rejects(()=>deliveryChange(other,{action:'depart',id:d.id}),/no asignada/);
+ await assert.rejects(()=>deliveryChange(driver,{action:'depart',id:d.id}),/cocina/);
+ await finish(a.kitchen);await openShift(a.cash,0);
+ await assert.rejects(()=>pay(a.cash,{accountId:d.accountId,method:'CARD'}),/entrega/);
+ await deliveryChange(driver,{action:'depart',id:d.id});await deliveryChange(driver,{action:'fail',id:d.id,reason:'No localizado'});
+ await deliveryChange(a.cash,{action:'assign',id:d.id,driverId:other.id});await deliveryChange(other,{action:'depart',id:d.id});await deliveryChange(other,{action:'deliver',id:d.id});
+ await assert.rejects(()=>pay(other,{accountId:d.accountId,method:'CARD'}),/denegado/);
+ assert.equal((await pay(a.cash,{accountId:d.accountId,method:'CARD'})).total,12000);
+ assert.equal((await deliveryBoard(a.cash)).rows.length,0);
 });
