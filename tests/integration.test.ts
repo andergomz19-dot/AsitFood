@@ -11,6 +11,7 @@ import {extractMenu,publishMenu,validatePhoto} from '../lib/menu-import';
 import {requestStudio,applyStudio} from '../lib/ai-studio';
 import {onboardingStatus,updateOnboarding} from '../lib/onboarding';
 import {masterOverview,masterChange} from '../lib/master';
+import {providerFailure} from '../lib/openai-errors';
 async function fixture() { const slug = `test-${randomUUID().slice(0, 8)}`; const t = await db.tenant.create({ data: { slug, name: slug, users: { create: [{ name: 'Admin', email: 'a@test.test', passwordHash: hashPassword('test-password'), role: 'ADMIN' }, { name: 'Caja', email: 'c@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Caja 2', email: 'c2@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Cocina', email: 'k@test.test', passwordHash: hashPassword('test-password'), role: 'KITCHEN' }] }, tables: { create: { name: 'Mesa 01' } } }, include: { users: true, tables: true } }); const c = await db.category.create({ data: { tenantId: t.id, name: 'Comida' } }); const p = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Plato', price: 12000 } }); const q = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Postre', price: 12500 } }); const a = (email: string): Actor => { const u = t.users.find(x => x.email === email)!; return { id: u.id, tenantId: t.id, role: u.role }; }; return { t, c, p, q, table: t.tables[0], admin: a('a@test.test'), cash: a('c@test.test'), cash2: a('c2@test.test'), kitchen: a('k@test.test') }; }
 const ids: string[] = [];
 test.after(async () => { for (const tenantId of ids) {
@@ -158,4 +159,10 @@ test('MASTER CONTROL: alta, permisos, suspensión segura y auditoría',async()=>
  assert.equal((await db.tenant.findUniqueOrThrow({where:{id:a.t.id}})).suspendedAt,null);
  assert.equal(await db.masterAudit.count({where:{operatorId:m.id}}),4);
  }finally{await db.masterAudit.deleteMany({where:{operatorId:m.id}});await db.masterOperator.delete({where:{id:m.id}})}
+});
+
+test('OpenAI: diagnóstico seguro de credencial, cuota y modelo',async()=>{
+ for(const [status,code,pattern] of [[401,'invalid_api_key',/rechazó la clave/],[429,'insufficient_quota',/saldo o cuota/],[404,'model_not_found',/no tiene acceso/],[400,'invalid_request_error',/parámetros/]] as const){
+  await assert.rejects(()=>providerFailure(new Response(JSON.stringify({error:{code,message:'NEVER_SHOW_SECRET'}}),{status}),'test'),e=>e instanceof Error&&pattern.test(e.message)&&!e.message.includes('NEVER_SHOW_SECRET'));
+ }
 });
