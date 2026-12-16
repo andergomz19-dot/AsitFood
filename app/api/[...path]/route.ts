@@ -11,6 +11,7 @@ import { upload } from '@/lib/storage';
 import * as loyalty from '@/lib/loyalty';
 import {businessMetrics} from '@/lib/business';
 import {analyzeMenu,publishMenu,menuImportStatus} from '@/lib/menu-import';
+import {studioStatus,generateStudio,applyStudio} from '@/lib/ai-studio';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 const json = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -41,7 +42,7 @@ async function handle(req: Request, { params }: {
                 const token = url.searchParams.get('table');
                 const table = token ? await db.diningTable.findFirst({ where: { tenantId: business.id, qrToken: token, active: true }, select: { name: true, qrToken: true } }) : null;
                 requireThat(!token || table, 'Mesa no disponible', 404);
-                const categories = await db.category.findMany({ where: { tenantId: business.id, active: true }, orderBy: [{ position: 'asc' }, { name: 'asc' }], select: { id: true, name: true, products: { where: { tenantId: business.id }, orderBy: { name: 'asc' }, select: { id: true, name: true, description: true, price: true, available: true, photos: true, video: true, recommendationIds: true } } } });
+                const categories = await db.category.findMany({ where: { tenantId: business.id, active: true }, orderBy: [{ position: 'asc' }, { name: 'asc' }], select: { id: true, name: true, products: { where: { tenantId: business.id }, orderBy: { name: 'asc' }, select: { id: true, name: true, description: true, price: true, available: true, photos: true, video: true, recommendationIds: true, aiPhotos:true } } } });
                 return json({ business, table, categories });
             }
             if(post && path[2]==='loyalty' && path.length===3){const input=loyalty.profileInput.parse(await req.json());limit('loyalty:'+business.id+':'+input.phone,6,60000);limit('loyalty-ip:'+business.id+':'+(req.headers.get('x-forwarded-for')?.split(',')[0]||'local'),30,60000);return json(await ops.locked(business.id,tx=>loyalty.profileAction(tx,business.id,input)));}
@@ -106,6 +107,9 @@ async function handle(req: Request, { params }: {
         }
         if (path[0] === 'admin') {
             ops.permit(a, ['ADMIN']);
+            if(!post&&route==='admin/studio')return json(await studioStatus(a));
+            if(post&&route==='admin/studio/generate'){limit('studio:'+tenantId,3,60000);return json(await generateStudio(a,await req.json()));}
+            if(post&&route==='admin/studio/apply')return json(await applyStudio(a,await req.json()));
             if(!post&&route==='admin/menu-import')return json(await menuImportStatus(a));
             if(post&&route==='admin/menu-import/analyze'){requireThat(req.headers.get('content-type')?.startsWith('multipart/form-data'),'Se requiere una imagen',415);requireThat(Number(req.headers.get('content-length')||0)<=6*1024*1024,'Archivo demasiado grande',413);limit('menu-ai:'+tenantId,3,60000);const body=await req.formData();const file=body.get('file');requireThat(file instanceof File,'Selecciona una foto');return json(await analyzeMenu(a,file));}
             if(post&&route==='admin/menu-import/publish')return json(await publishMenu(a,await req.json()),201);

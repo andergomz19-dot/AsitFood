@@ -109,6 +109,7 @@ model Product {
   video String?
   items OrderItem[]
   recommendationIds String[] @default([])
+  aiPhotos String[] @default([])
   @@index([tenantId,categoryId])
 }
 model Account {

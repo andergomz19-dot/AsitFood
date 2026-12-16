@@ -8,6 +8,7 @@ import {profileAction,redeem,loyaltySummary} from '../lib/loyalty';
 import {locked} from '../lib/operations';
 import {businessMetrics} from '../lib/business';
 import {extractMenu,publishMenu,validatePhoto} from '../lib/menu-import';
+import {requestStudio,applyStudio} from '../lib/ai-studio';
 async function fixture() { const slug = `test-${randomUUID().slice(0, 8)}`; const t = await db.tenant.create({ data: { slug, name: slug, users: { create: [{ name: 'Admin', email: 'a@test.test', passwordHash: hashPassword('test-password'), role: 'ADMIN' }, { name: 'Caja', email: 'c@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Caja 2', email: 'c2@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Cocina', email: 'k@test.test', passwordHash: hashPassword('test-password'), role: 'KITCHEN' }] }, tables: { create: { name: 'Mesa 01' } } }, include: { users: true, tables: true } }); const c = await db.category.create({ data: { tenantId: t.id, name: 'Comida' } }); const p = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Plato', price: 12000 } }); const q = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Postre', price: 12500 } }); const a = (email: string): Actor => { const u = t.users.find(x => x.email === email)!; return { id: u.id, tenantId: t.id, role: u.role }; }; return { t, c, p, q, table: t.tables[0], admin: a('a@test.test'), cash: a('c@test.test'), cash2: a('c2@test.test'), kitchen: a('k@test.test') }; }
 const ids: string[] = [];
 test.after(async () => { for (const tenantId of ids) {
@@ -101,4 +102,20 @@ test('importar menú: extracción simulada, revisión, duplicados y aislamiento'
  assert.equal(await db.product.count({where:{tenantId:b.t.id,name:'Pastor'}}),0);
  await assert.rejects(()=>publishMenu(a.cash,data),/denegado/);await assert.rejects(()=>publishMenu(a.admin,{...data,currency:'USD'}),/moneda/);
  await assert.rejects(()=>publishMenu(a.admin,{...data,items:[{...data.items[0],price:null}]}));
+});
+
+test('AI Studio: proveedor simulado, aprobación, protección de precios y aislamiento',async()=>{
+ const a=await setup(),b=await setup();const context={name:a.p.name,description:'',category:'Comida',price:a.p.price,currency:'MXN'};
+ const fake:typeof fetch=async(url,init)=>{assert(String(url).endsWith('/responses'));assert.equal(JSON.parse(String(init?.body)).store,false);return new Response(JSON.stringify({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({description:'Disfruta este platillo.',promotion:'',notes:'Revisar presentación'})}]}]}))};
+ const result=await requestStudio('description',context,'test-only',fake);assert('description' in result);assert.equal(result.description,'Disfruta este platillo.');
+ assert.equal((await db.product.findUniqueOrThrow({where:{id:a.p.id}})).description,'');
+ await applyStudio(a.admin,{kind:'description',productId:a.p.id,previous:'',description:'Disfruta este platillo.'});
+ const saved=await db.product.findUniqueOrThrow({where:{id:a.p.id}});assert.equal(saved.price,a.p.price);assert.equal(saved.description,'Disfruta este platillo.');
+ await assert.rejects(()=>applyStudio(a.admin,{kind:'description',productId:a.p.id,previous:'',description:'Cambio'}),/cambió/);
+ await assert.rejects(()=>applyStudio(b.admin,{kind:'description',productId:a.p.id,previous:saved.description,description:'Ajeno'}),/no encontrado/);
+ await assert.rejects(()=>applyStudio(a.cash,{kind:'description',productId:a.p.id,previous:saved.description,description:'Caja'}),/denegado/);
+ const png=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0,0,0,0,0]);const fakeImage:typeof fetch=async(url,init)=>{assert(String(url).endsWith('/images/generations'));assert.equal(JSON.parse(String(init?.body)).n,1);return new Response(JSON.stringify({data:[{b64_json:png.toString('base64')}]}))};
+ const image=await requestStudio('image',context,'test-only',fakeImage);assert('image' in image);assert(image.image.startsWith('data:image/png;base64,'));
+ const asset=await db.asset.create({data:{tenantId:a.t.id,key:'test/'+randomUUID(),mime:'image/png',size:png.length}});
+ try{const path='/api/media/'+asset.id;await applyStudio(a.admin,{kind:'image',productId:a.p.id,asset:path});await applyStudio(a.admin,{kind:'image',productId:a.p.id,asset:path});const withPhoto=await db.product.findUniqueOrThrow({where:{id:a.p.id}});assert.deepEqual(withPhoto.photos,[path]);assert.deepEqual(withPhoto.aiPhotos,[path]);await assert.rejects(()=>applyStudio(b.admin,{kind:'image',productId:b.p.id,asset:path}),/no pertenece/);}finally{await db.asset.delete({where:{id:asset.id}})}
 });

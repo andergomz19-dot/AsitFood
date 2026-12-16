@@ -50,7 +50,7 @@ export async function publishMenu(a:Actor,raw:unknown){
   for(const r of input.items){
    let c=categories.find(x=>normal(x.name)===normal(r.category));
    if(c&&!c.active)throw new AppError(409,'La categoría '+c.name+' está oculta. Actívala o cambia la categoría del borrador.');
-   if(c&&products.some(p=>p.categoryId===c.id&&normal(p.name)===normal(r.name))){skipped++;continue;}
+   if(c&&products.some(p=>p.categoryId===c?.id&&normal(p.name)===normal(r.name))){skipped++;continue;}
    if(!c){c=await tx.category.create({data:{tenantId:a.tenantId,name:r.category,position:Math.min(999,categories.length),active:true}});categories.push(c);createdCategories++;}
    await tx.product.create({data:{tenantId:a.tenantId,categoryId:c.id,name:r.name,description:r.description,price:r.price,available:true}});products.push({name:r.name,categoryId:c.id});added++;
   }
