@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { accentInk, api, errorText, type Business, type Category, type Product, type Staff, type Table } from './client';
+import { accentInk, fireAccent, api, errorText, type Business, type Category, type Product, type Staff, type Table } from './client';
 import { Alert, Modal } from './ui';
 import { cents, formatMoney } from '@/lib/money';
 type Data = {
@@ -47,8 +47,8 @@ export function Admin({ onBusiness }: {
 function Identity({ business, save }: {
     business: Business;
     save: (payload: unknown) => Promise<void>;
-}) { const [name, setName] = useState(business.name), [color, setColor] = useState(business.color), [currency, setCurrency] = useState(business.currency), [logo, setLogo] = useState(business.logo), [error, setError] = useState(''), [busy, setBusy] = useState(false); return <div className="two"><form className="card stack" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setError(''); try {
-    await save({ type: 'business', name, color, currency, logo });
+}) { const [name, setName] = useState(business.name), [color, setColor] = useState(business.color), [currency, setCurrency] = useState(business.currency), [logo, setLogo] = useState(business.logo), [menuAccent,setMenuAccent]=useState(business.menuAccent), [menuWelcome,setMenuWelcome]=useState(business.menuWelcome), [menuFeatured,setMenuFeatured]=useState(business.menuFeatured), [error, setError] = useState(''), [busy, setBusy] = useState(false); return <div className="two"><form className="card stack" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setError(''); try {
+    await save({ type: 'business', name, color, currency, logo, menuAccent, menuWelcome, menuFeatured });
 }
 catch (e) {
     setError(errorText(e));
@@ -64,7 +64,7 @@ catch (e) {
 }
 finally {
     setBusy(false);
-} }}/></label>{logo && <button type="button" className="secondary" onClick={() => setLogo(null)}>Quitar logotipo</button>}<Alert message={error}/><button className="primary" disabled={busy}>Guardar identidad</button></form><div className="card stack"><div className="eyebrow">Vista previa del menú</div><div className="hero" style={{ background: color, color: accentInk(color) }}>{logo && <img src={logo} alt="Logo" className="w-16 h-16 object-contain bg-white rounded-lg"/>}<h1>{name}</h1><p>Explora el menú</p></div><div className="card"><h3>Ejemplo de precio</h3><p>{formatMoney(12500, currency)}</p></div></div></div>; }
+} }}/></label>{logo && <button type="button" className="secondary" onClick={() => setLogo(null)}>Quitar logotipo</button>}<fieldset className="fire-settings stack"><legend>Estilo del menú · Fire</legend><p className="muted">Oscuro, gastronómico e impactante.</p><label><input type="checkbox" checked={menuAccent===null} onChange={e=>setMenuAccent(e.target.checked?null:fireAccent(color))}/> Color de acento automático</label>{menuAccent!==null && <label>Color de acento del menú<input type="color" value={menuAccent} onChange={e=>setMenuAccent(e.target.value)}/></label>}<p className="muted text-sm">Se aplica naranja de contraste si el color seleccionado es demasiado oscuro o neutro.</p><label>Mensaje de bienvenida<input value={menuWelcome} maxLength={140} onChange={e=>setMenuWelcome(e.target.value)}/></label><label><input type="checkbox" checked={menuFeatured} onChange={e=>setMenuFeatured(e.target.checked)}/> Mostrar selección de la casa</label></fieldset><Alert message={error}/><button className="primary" disabled={busy}>Guardar identidad</button></form><div className="card stack"><div className="eyebrow">Vista previa del menú</div><div className="fire-preview" style={{'--preview-accent':fireAccent(color,menuAccent),color:'#fff'} as React.CSSProperties}><div className="fire-preview-hero">{logo && <img src={logo} alt="Logo"/>}<h2>{name}</h2>{menuWelcome && <p>{menuWelcome}</p>}</div>{menuFeatured && <div className="fire-preview-feature"><small>Selección de la casa</small><strong>Especialidades recomendadas</strong></div>}<div className="fire-preview-product"><div className="fire-preview-placeholder" aria-hidden="true">🍽</div><h3>Ejemplo de platillo</h3><strong>{formatMoney(12500,currency)}</strong><span className="fire-preview-button" style={{color:accentInk(fireAccent(color,menuAccent))}}>Ver y agregar +</span></div></div></div></div>; }
 function Editor({ edit, data, close, save }: {
     edit: Edit;
     data: Data;

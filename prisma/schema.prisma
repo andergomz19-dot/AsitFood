@@ -37,6 +37,9 @@ model Tenant {
   logo String?
   color String @default("#125C52")
   currency String @default("MXN")
+  menuAccent String?
+  menuWelcome String @default("Descubre el sabor. Elige tus favoritos.")
+  menuFeatured Boolean @default(true)
   nextFolio Int @default(1)
   users User[]
   tables DiningTable[]

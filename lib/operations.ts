@@ -103,7 +103,7 @@ export async function adminSave(actor: Actor, raw: unknown) {
                 if (t.currency !== input.currency) {
                     requireThat(!await tx.account.count({ where: { tenantId, state: 'OPEN' } }) && !await tx.shift.count({ where: { tenantId, closedAt: null } }), 'Cierra cuentas y turnos antes de cambiar moneda', 409);
                 }
-                return tx.tenant.update({ where: { id: tenantId }, data: { name: input.name, color: input.color, currency: input.currency, logo: input.logo } });
+                return tx.tenant.update({ where: { id: tenantId }, data: { name: input.name, color: input.color, currency: input.currency, logo: input.logo, ...(input.menuAccent !== undefined ? {menuAccent:input.menuAccent}:{}), ...(input.menuWelcome !== undefined ? {menuWelcome:input.menuWelcome}:{}), ...(input.menuFeatured !== undefined ? {menuFeatured:input.menuFeatured}:{}) } });
             }
             case 'category': {
                 const { id, ...data } = input;

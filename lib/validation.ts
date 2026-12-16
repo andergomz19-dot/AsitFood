@@ -13,7 +13,7 @@ export const role = z.enum(['ADMIN', 'KITCHEN', 'CASHIER']);
 export const currency = z.enum(['MXN', 'USD', 'EUR', 'CAD', 'BRL', 'COP', 'ARS', 'PEN', 'GBP']);
 export const assetPath = z.string().regex(/^\/api\/media\/[a-zA-Z0-9_-]+$/);
 export const adminInput = z.discriminatedUnion('type', [
-    z.object({ type: z.literal('business'), name, color: z.string().regex(/^#[0-9a-fA-F]{6}$/), currency, logo: assetPath.nullable() }),
+    z.object({ type: z.literal('business'), name, color: z.string().regex(/^#[0-9a-fA-F]{6}$/), currency, logo: assetPath.nullable(), menuAccent: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(), menuWelcome: z.string().trim().max(140).optional(), menuFeatured: z.boolean().optional() }),
     z.object({ type: z.literal('category'), id: id.optional(), name, position: z.number().int().min(0).max(999), active: z.boolean() }),
     z.object({ type: z.literal('table'), id: id.optional(), name, active: z.boolean() }),
     z.object({ type: z.literal('product'), id: id.optional(), categoryId: id, name, description: z.string().trim().max(2000), price: money, available: z.boolean(), photos: z.array(assetPath).max(8), video: assetPath.nullable() }),

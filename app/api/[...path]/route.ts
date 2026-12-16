@@ -32,7 +32,7 @@ async function handle(req: Request, { params }: {
                 requireThat(req.headers.get('content-type')?.startsWith('application/json'), 'Se requiere JSON', 415);
         }
         if (path[0] === 'public') {
-            const business = await db.tenant.findUnique({ where: { slug: slug.parse(path[1]) }, select: { id: true, slug: true, name: true, logo: true, color: true, currency: true } });
+            const business = await db.tenant.findUnique({ where: { slug: slug.parse(path[1]) }, select: { id: true, slug: true, name: true, logo: true, color: true, currency: true, menuAccent: true, menuWelcome: true, menuFeatured: true } });
             requireThat(business, 'Restaurante no encontrado', 404);
             if (!post && path[2] === 'menu' && path.length === 3) {
                 const token = url.searchParams.get('table');
@@ -93,7 +93,7 @@ async function handle(req: Request, { params }: {
         if (path[0] === 'admin') {
             ops.permit(a, ['ADMIN']);
             if (!post && route === 'admin/data') {
-                const [business, categories, products, tables, users] = await Promise.all([db.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { name: true, slug: true, color: true, currency: true, logo: true } }), db.category.findMany({ where: { tenantId }, orderBy: { position: 'asc' } }), db.product.findMany({ where: { tenantId }, orderBy: { name: 'asc' } }), db.diningTable.findMany({ where: { tenantId }, orderBy: { name: 'asc' } }), db.user.findMany({ where: { tenantId }, select: { id: true, name: true, email: true, role: true, active: true } })]);
+                const [business, categories, products, tables, users] = await Promise.all([db.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { name: true, slug: true, color: true, currency: true, menuAccent: true, menuWelcome: true, menuFeatured: true, logo: true } }), db.category.findMany({ where: { tenantId }, orderBy: { position: 'asc' } }), db.product.findMany({ where: { tenantId }, orderBy: { name: 'asc' } }), db.diningTable.findMany({ where: { tenantId }, orderBy: { name: 'asc' } }), db.user.findMany({ where: { tenantId }, select: { id: true, name: true, email: true, role: true, active: true } })]);
                 return json({ business, categories, products, tables, users });
             }
             if (post && route === 'admin/save')

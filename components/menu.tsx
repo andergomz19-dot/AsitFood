@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { accentInk, api, ApiError, requestUUID, errorText, usePoll, type Business, type Category, type Product, type State } from './client';
+import { accentInk, fireAccent, api, ApiError, requestUUID, errorText, usePoll, type Business, type Category, type Product, type State } from './client';
 import { Alert, Modal, StateBadge } from './ui';
 import { formatMoney } from '@/lib/money';
 type CartLine = {
@@ -113,8 +113,7 @@ export function Menu({ slug, tableToken }: {
     const categories = menu.categories.filter(c => !category || c.id === category).map(c => ({ ...c, products: c.products.filter(p => !search || normalize(p.name + ' ' + p.description + ' ' + c.name).includes(search)) })).filter(c => c.products.length);
     const cover = menu.categories.flatMap(c => c.products).find(p => p.available && p.photos.length)?.photos[0];
     const brand = menu.business.color;
-    const rgb = [1,3,5].map(i => parseInt(brand.slice(i,i+2),16));
-    const accent = Math.max(...rgb) - Math.min(...rgb) < 35 || Math.max(...rgb) < 80 ? '#ff850e' : brand;
+    const accent = fireAccent(brand,menu.business.menuAccent);
     const count = cart.reduce((n,i) => n + i.quantity, 0);
     const availableWithPhotos = menu.categories.flatMap(c=>c.products).filter(p=>p.available && p.photos.length);
     const categoryPicks = menu.categories.flatMap(c=>c.products.filter(p=>p.available && p.photos.length).slice(0,1));
@@ -127,7 +126,7 @@ export function Menu({ slug, tableToken }: {
     return <main className="food-menu" style={{ '--accent': accent, '--accent-ink': accentInk(accent), '--food-brand': brand } as CSSProperties}>
       <header id="menu-inicio" className="food-hero" style={cover ? { backgroundImage: 'linear-gradient(100deg, rgba(8,8,8,.94), rgba(8,8,8,.65)), url(' + JSON.stringify(cover) + ')' } : undefined}>
         <div className="food-hero-top"><span className="food-location">{menu.table?.name || 'Para llevar'}</span><button className="food-cart-top" aria-label="Abrir carrito" onClick={() => setCartOpen(true)}>🛒 <span>{count}</span></button></div>
-        <div className="food-identity">{menu.business.logo && <img src={menu.business.logo} alt={menu.business.name} className="food-logo" decoding="async"/>}<h1>{menu.business.name}</h1><p>Descubre el sabor. Elige tus favoritos.</p></div>
+        <div className="food-identity">{menu.business.logo && <img src={menu.business.logo} alt={menu.business.name} className="food-logo" decoding="async"/>}<h1>{menu.business.name}</h1>{menu.business.menuWelcome && <p>{menu.business.menuWelcome}</p>}</div>
       </header>
       <div className="food-sticky">
         <label className="food-search"><span aria-hidden="true">⌕</span><input aria-label="Buscar platillo" type="search" placeholder="Buscar platillo..." value={query} onChange={e=>setQuery(e.target.value)}/></label>
@@ -135,7 +134,7 @@ export function Menu({ slug, tableToken }: {
       </div>
       <div id="menu-productos" className="food-content stack"><div className="row justify-between"><h2>Explora el menú</h2><span className="muted text-sm">{categories.reduce((n,c)=>n+c.products.length,0)} opciones</span></div>
       <Alert message={error}/>{pending && <div className="notice">Pedido pendiente de confirmación. Abre el carrito y reintenta; no se duplicará.</div>}
-      {!search && !category && featured.length>0 && <section className="food-featured" aria-label="Especialidades recomendadas">
+      {menu.business.menuFeatured !== false && !search && !category && featured.length>0 && <section className="food-featured" aria-label="Especialidades recomendadas">
         <div className="food-featured-heading"><div><span className="food-featured-kicker">Descubre algo delicioso</span><h2>Selección de la casa</h2><p>Explora una selección de nuestro menú.</p></div><div className="food-featured-controls"><button className="secondary" aria-label="Anterior recomendación" onClick={()=>moveFeatures(-1)}>‹</button><button className="secondary" aria-label="Siguiente recomendación" onClick={()=>moveFeatures(1)}>›</button></div></div>
         <div ref={featureRail} className="food-featured-rail" tabIndex={0} aria-label="Carrusel de platillos">{featured.map(p=><div className="food-featured-card" key={p.id}><img src={p.photos[0]} alt={p.name} loading="lazy" decoding="async"/><div className="food-featured-info"><span className="food-featured-kicker">Recomendación</span><h3>{p.name}</h3><strong>{formatMoney(p.price,currency)}</strong><button className="primary" aria-label={'Elegir '+p.name} disabled={!!pending || !ready} onClick={()=>openProduct(p)}>Elegir platillo <span aria-hidden="true">＋</span></button></div></div>)}</div>
       </section>}

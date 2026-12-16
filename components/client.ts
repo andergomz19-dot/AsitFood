@@ -25,6 +25,9 @@ export type Business = {
     color: string;
     currency: string;
     logo: string | null;
+    menuAccent: string | null;
+    menuWelcome: string;
+    menuFeatured: boolean;
 };
 export type Product = {
     id: string;
@@ -131,3 +134,5 @@ export type Me = {
     tenant: Business;
 };
 export function accentInk(hex: string) { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return c[0] * .2126 + c[1] * .7152 + c[2] * .0722 > .179 ? "#101d1b" : "#ffffff"; }
+
+export function fireAccent(brand: string, custom?: string | null) { const color=custom || brand; const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)); return Math.max(...rgb)-Math.min(...rgb)<35 || Math.max(...rgb)<80 ? '#ff850e' : color; }

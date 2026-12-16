@@ -1,0 +1,2 @@
+# Fire · estilo del menú digital
+Plantilla oscura principal, con identidad por restaurante. Admin > Mi negocio > Identidad permite ajustar el color de acento (automático o manual con protección de contraste para colores neutros/oscuros), texto de bienvenida y visibilidad del carrusel. Vista previa inmediata y guardado persistente. La migración añade campos con valores predeterminados compatibles con los restaurantes existentes. Las fotos y los precios siguen siendo independientes. No se cambia cocina, caja ni el flujo de pedidos. Solo se incluye Fire en esta versión.
