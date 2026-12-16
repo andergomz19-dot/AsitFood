@@ -8,6 +8,7 @@ import { orderInput, payInput, adminInput } from './validation';
 import { hashPassword } from './password';
 import {awardVisit,reverseVisit} from './loyalty';
 import {quoteDelivery,requestedTime,withDeliveryFee} from './delivery-policy';
+import {enqueuePrint} from './thermal';
 export type Actor = {
     id: string;
     tenantId: string;
@@ -56,6 +57,7 @@ export async function createOrder(tenantId: string, raw: unknown, actor?: Actor)
         const folio = tenant.nextFolio;
         await tx.tenant.update({ where: { id: tenantId }, data: { nextFolio: { increment: 1 } } });
         const order = await tx.order.create({ data: { tenantId, accountId: account.id, folio, alias: input.alias || null, requestKey: input.requestKey, requestHash: hash, items: { create: items } } });
+        await enqueuePrint(tx,tenantId,tenant.printSettings,'KITCHEN',order.id,{business:tenant.name,reference:account.reference,folios:[folio],date:order.createdAt,currency:tenant.currency,items,mode:input.delivery?'A domicilio':input.mode==='TABLE'?'En mesa':'Para recoger',scheduled:input.delivery?.scheduledAt?new Date(input.delivery.scheduledAt):null});
         return { folio, token: order.statusToken };
     }, actor);
 }
@@ -78,14 +80,14 @@ export async function pay(actor: Actor, raw: unknown) { permit(actor, ['ADMIN', 
 }
 catch {
     throw new AppError(400, 'Importe recibido insuficiente o inválido');
-} ; const payment = await tx.payment.create({ data: { tenantId: actor.tenantId, accountId: account.id, shiftId: shift.id, userId: actor.id, method: input.method, total, currency: account.currency, ...amounts } }); await tx.account.update({ where: { id: account.id }, data: { state: 'PAID', closedAt: new Date() } }); if(input.loyaltyCode)await awardVisit(tx,actor.tenantId,payment.id,input.loyaltyCode,total); return payment; }, actor); }
+} ; const payment = await tx.payment.create({ data: { tenantId: actor.tenantId, accountId: account.id, shiftId: shift.id, userId: actor.id, method: input.method, total, currency: account.currency, ...amounts } }); await tx.account.update({ where: { id: account.id }, data: { state: 'PAID', closedAt: new Date() } }); if(input.loyaltyCode)await awardVisit(tx,actor.tenantId,payment.id,input.loyaltyCode,total); const tenant=await tx.tenant.findUniqueOrThrow({where:{id:actor.tenantId},select:{name:true,printSettings:true}});const cashier=await tx.user.findUniqueOrThrow({where:{id:actor.id},select:{name:true}});await enqueuePrint(tx,actor.tenantId,tenant.printSettings,'POS',payment.id,{business:tenant.name,reference:account.reference,folios:orders.map(o=>o.folio),date:payment.createdAt,currency:payment.currency,items:orders.flatMap(o=>o.items),total,fee:account.delivery?.fee,method:payment.method,received:payment.received,change:payment.change,cashier:cashier.name}); return payment; }, actor); }
 export async function currentShift(actor: Actor) { permit(actor, ['ADMIN', 'CASHIER']); const shift = await db.shift.findFirst({ where: { tenantId: actor.tenantId, userId: actor.id, closedAt: null }, include: { payments: true } }); return shift ? { ...shift, totals: summarize(shift.payments, shift.opening) } : null; }
 export async function closeShift(actor: Actor, counted: number) { permit(actor, ['ADMIN', 'CASHIER']); requireThat(Number.isInteger(counted) && counted >= 0 && counted <= MAX_CENTS, 'Efectivo inválido'); return locked(actor.tenantId, async (tx) => { const shift = await tx.shift.findFirst({ where: { tenantId: actor.tenantId, userId: actor.id, closedAt: null }, include: { payments: true } }); requireThat(shift, 'No hay turno abierto', 409); const t = summarize(shift.payments, shift.opening); requireThat(t.expected <= 2147483647 && Object.values(t).every(v => v <= 2147483647), 'Turno supera límite contable'); return tx.shift.update({ where: { id: shift.id }, data: { closedAt: new Date(), counted, expected: t.expected, difference: counted - t.expected, cashTotal: t.CASH, cardTotal: t.CARD, transferTotal: t.TRANSFER } }); }, actor); }
 export async function cancel(actor: Actor, kind: 'order' | 'payment', targetId: string, reason: string) { permit(actor, ['ADMIN']); requireThat(reason.trim().length >= 5 && reason.length <= 300, 'Motivo requerido'); return locked(actor.tenantId, async (tx) => { if (kind === 'order') {
     const o = await tx.order.findFirst({ where: { id: targetId, tenantId: actor.tenantId, account: { state: 'OPEN' } } });
     requireThat(o && o.state !== 'CANCELLED', 'Orden no cancelable', 409);
     const delivery=await tx.delivery.findUnique({where:{accountId:o.accountId}});requireThat(!delivery||!['OUT','DELIVERED'].includes(delivery.state),'Resuelve la entrega antes de cancelar',409);if(delivery)await tx.delivery.update({where:{id:delivery.id},data:{state:'CANCELLED'}});
-    await tx.order.update({ where: { id: o.id }, data: { state: 'CANCELLED' } });
+    await tx.order.update({ where: { id: o.id }, data: { state: 'CANCELLED' } });await tx.printJob.updateMany({where:{tenantId:actor.tenantId,channel:'KITCHEN',sourceId:o.id,state:{in:['PENDING','FAILED']}},data:{state:'CANCELLED'}});
     const remaining = await tx.order.count({ where: { tenantId: actor.tenantId, accountId: o.accountId, state: { not: 'CANCELLED' } } });
     if (!remaining)
         await tx.account.update({ where: { id: o.accountId }, data: { state: 'CANCELLED', closedAt: new Date() } });
@@ -93,7 +95,7 @@ export async function cancel(actor: Actor, kind: 'order' | 'payment', targetId: 
 else {
     const p = await tx.payment.findFirst({ where: { id: targetId, tenantId: actor.tenantId, voidedAt: null, shift: { closedAt: null } } });
     requireThat(p, 'Solo se anulan cobros del turno aún abierto', 409);
-    await tx.payment.update({ where: { id: p.id }, data: { voidedAt: new Date() } });
+    await tx.payment.update({ where: { id: p.id }, data: { voidedAt: new Date() } });await tx.printJob.updateMany({where:{tenantId:actor.tenantId,channel:'POS',sourceId:p.id,state:{in:['PENDING','FAILED']}},data:{state:'CANCELLED'}});
     await reverseVisit(tx,actor.tenantId,p.id);
     await tx.account.update({ where: { id: p.accountId }, data: { state: 'CANCELLED' } });
 } await tx.audit.create({ data: { tenantId: actor.tenantId, userId: actor.id, action: `CANCEL_${kind.toUpperCase()}`, targetId, reason: reason.trim() } }); return { ok: true }; }, actor); }

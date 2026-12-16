@@ -1,0 +1,20 @@
+{
+  "base_url": "https://asitfood-web-qa.up.railway.app",
+  "stations": [
+    {
+      "token": "REEMPLAZAR_CLAVE_POS",
+      "target": {
+        "type": "windows",
+        "name": "Nombre exacto de impresora de caja"
+      }
+    },
+    {
+      "token": "REEMPLAZAR_CLAVE_COCINA",
+      "target": {
+        "type": "tcp",
+        "host": "192.168.1.50",
+        "port": 9100
+      }
+    }
+  ]
+}

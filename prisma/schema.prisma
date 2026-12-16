@@ -59,6 +59,9 @@ model Tenant {
   deliveryEnabled Boolean @default(false)
   deliveryZones Json @default("[]")
   deliveryProof Boolean @default(false)
+  printSettings Json @default("{}")
+  printStations PrintStation[]
+  printJobs PrintJob[]
   nextFolio Int @default(1)
   users User[]
   tables DiningTable[]
@@ -317,4 +320,43 @@ model Delivery {
   longitude Float?
   locationAt DateTime?
   @@index([driverId,state])
+}
+
+enum PrintChannel {
+  POS
+  KITCHEN
+}
+enum PrintState {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  CANCELLED
+}
+model PrintStation {
+  id String @id @default(cuid())
+  tenantId String
+  tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade)
+  channel PrintChannel
+  tokenHash String @unique
+  lastSeen DateTime?
+  @@unique([tenantId,channel])
+}
+model PrintJob {
+  id String @id @default(cuid())
+  tenantId String
+  tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade)
+  channel PrintChannel
+  sourceId String
+  text String
+  paper Int
+  cut Boolean @default(false)
+  state PrintState @default(PENDING)
+  claimId String?
+  attempts Int @default(0)
+  message String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([tenantId,channel,sourceId])
+  @@index([tenantId,channel,state,createdAt])
 }

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../lib/db';
 import { createOrder, advanceOrder, pay, openShift, closeShift, adminSave, accounts, kitchenOrders, kitchenMetrics, sales, suggestedSales, cancel, type Actor } from '../lib/operations';
 import { hashPassword } from '../lib/password';
+import {printingChange,printingStatus,agentRequest} from '../lib/printing';
 import {deliveryBoard,deliveryChange,setDeliveryEnabled,setDeliveryPolicy} from '../lib/delivery';
 import {proofCode} from '../lib/delivery-policy';
 import {profileAction,redeem,loyaltySummary} from '../lib/loyalty';
@@ -207,4 +208,20 @@ test('delivery plus: cobertura, tarifa histórica, código y liquidación',async
  await assert.rejects(()=>pay(a.cash,{accountId:d.accountId,method:'CASH',received:16000}),/efectivo neto/);
  assert.equal((await pay(a.cash,{accountId:d.accountId,method:'CASH',received:15000})).total,15000);
  assert.equal((await db.delivery.findUniqueOrThrow({where:{id:d.id}})).latitude,null);
+});
+
+test('impresion termica: dos destinos, transaccion, idempotencia, aislamiento y confirmacion',async()=>{
+ const a=await setup(),b=await setup();
+ await printingChange(a.admin,{action:'save',settings:{POS:{enabled:true,paper:58},KITCHEN:{enabled:true,paper:80}}});
+ const p=await printingChange(a.admin,{action:'pair',channel:'POS'}),k=await printingChange(a.admin,{action:'pair',channel:'KITCHEN'});
+ assert(p.token&&k.token);const input=tableOrder(a,a.p.id);await createOrder(a.t.id,input);await createOrder(a.t.id,input);
+ const jobs=(await printingStatus(a.admin)).jobs;assert.equal(jobs.length,1);assert.equal(jobs[0].channel,'KITCHEN');assert.equal((await printingStatus(b.admin)).jobs.length,0);
+ const kitchen=await agentRequest(k.token,{action:'claim'});assert(kitchen.job);assert.match(kitchen.job.text,/COMANDA DE COCINA/);assert.equal(kitchen.job.paper,80);
+ assert.equal((await agentRequest(p.token,{action:'claim'})).job,null);
+ await assert.rejects(()=>agentRequest(p.token!,{action:'ack',id:kitchen.job!.id,claimId:kitchen.job!.claimId,ok:true}),/no asignado/);
+ await agentRequest(k.token,{action:'ack',id:kitchen.job.id,claimId:kitchen.job.claimId,ok:true});
+ await finish(a.kitchen);await openShift(a.cash,0);const account=(await accounts(a.cash))[0];await pay(a.cash,{accountId:account.id,method:'CASH',received:15000});
+ const pos=await agentRequest(p.token,{action:'claim'});assert(pos.job);assert.match(pos.job.text,/TOTAL: MXN 120.00/);assert.match(pos.job.text,/Cambio: MXN 30.00/);assert.equal(pos.job.paper,58);
+ await agentRequest(p.token,{action:'ack',id:pos.job.id,claimId:pos.job.claimId,ok:true});assert.equal((await agentRequest(p.token,{action:'claim'})).job,null);
+ await assert.rejects(()=>printingChange(a.kitchen,{action:'retry',id:pos.job!.id,confirm:true}),/denegado/);
 });
