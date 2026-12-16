@@ -1,4 +1,4 @@
-# ASIT GASTRO · MVP 0.1
+# ASIT FOOD · MVP 0.1
 
 Menú digital QR, comandas y punto de venta en una única aplicación. Español de México, responsive para teléfono/tableta/PC. Cada negocio configura su identidad, catálogo, personal y mesas. El equipo ASIT provisiona restaurantes mediante un comando de operación; no existe un cuarto rol de negocio ni un panel maestro en este MVP.
 
@@ -186,7 +186,7 @@ Tras instalar, generar el lockfile y verificar que todos los tests pasen, inicia
 ```bash
 git init
 git add .
-git commit -m "feat: ASIT GASTRO MVP"
+git commit -m "feat: ASIT FOOD MVP"
 git branch -M main
 # Crea un repositorio vacío PRIVADO en GitHub y usa su URL real:
 git remote add origin <URL_DE_TU_REPOSITORIO>
