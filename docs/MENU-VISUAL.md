@@ -1,0 +1,2 @@
+# Menú digital: estilo visual premium
+Interfaz pública independiente de los paneles internos: fondo carbón, portada con logo y fotografía del catálogo, búsqueda sin acentos, categorías, tarjetas con fotografía, navegación táctil y carrito persistente. El acento se deriva del color comercial existente; para marcas casi neutras se usa naranja de contraste. No cambia la lógica de órdenes ni de cobro. La galería sigue usando los archivos S3 editables por el administrador. Los productos sin foto muestran un estado neutro.
