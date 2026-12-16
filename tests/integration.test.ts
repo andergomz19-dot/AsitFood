@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { db } from '../lib/db';
-import { createOrder, advanceOrder, pay, openShift, closeShift, adminSave, accounts, kitchenOrders, sales, cancel, type Actor } from '../lib/operations';
+import { createOrder, advanceOrder, pay, openShift, closeShift, adminSave, accounts, kitchenOrders, sales, suggestedSales, cancel, type Actor } from '../lib/operations';
 import { hashPassword } from '../lib/password';
 async function fixture() { const slug = `test-${randomUUID().slice(0, 8)}`; const t = await db.tenant.create({ data: { slug, name: slug, users: { create: [{ name: 'Admin', email: 'a@test.test', passwordHash: hashPassword('test-password'), role: 'ADMIN' }, { name: 'Caja', email: 'c@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Caja 2', email: 'c2@test.test', passwordHash: hashPassword('test-password'), role: 'CASHIER' }, { name: 'Cocina', email: 'k@test.test', passwordHash: hashPassword('test-password'), role: 'KITCHEN' }] }, tables: { create: { name: 'Mesa 01' } } }, include: { users: true, tables: true } }); const c = await db.category.create({ data: { tenantId: t.id, name: 'Comida' } }); const p = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Plato', price: 12000 } }); const q = await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Postre', price: 12500 } }); const a = (email: string): Actor => { const u = t.users.find(x => x.email === email)!; return { id: u.id, tenantId: t.id, role: u.role }; }; return { t, c, p, q, table: t.tables[0], admin: a('a@test.test'), cash: a('c@test.test'), cash2: a('c2@test.test'), kitchen: a('k@test.test') }; }
 const ids: string[] = [];
@@ -23,3 +23,31 @@ test('para llevar, idempotencia concurrente y cancelación auditada', async () =
 test('aislamiento entre restaurantes y permisos', async () => { const a = await setup(), b = await setup(); await createOrder(a.t.id, tableOrder(a, a.p.id)); const [order] = await kitchenOrders(a.kitchen); assert.equal((await kitchenOrders(b.kitchen)).length, 0); assert.equal((await accounts(b.cash)).length, 0); await assert.rejects(() => advanceOrder(b.kitchen, order.id, 'PREPARING'), /no encontrada/); await assert.rejects(() => accounts(a.kitchen), /denegado/); await assert.rejects(() => createOrder(a.t.id, tableOrder(b, b.p.id)), /Mesa/); await assert.rejects(() => createOrder(a.t.id, tableOrder(a, b.p.id)), /producto/); await assert.rejects(() => adminSave(b.admin, { type: 'product', id: a.p.id, categoryId: b.c.id, name: 'Ataque', description: '', price: 0, available: true, photos: [], video: null }), /no encontrado/); await assert.rejects(() => pay(b.cash, { accountId: order.accountId, method: 'CARD' }), /no encontrada/); await assert.rejects(() => pay(a.kitchen, { accountId: order.accountId, method: 'CARD' }), /denegado/); });
 
 test('Fire: preferencias persistentes y aisladas por negocio',async()=>{const a=await setup(),b=await setup();const before=await db.tenant.findUniqueOrThrow({where:{id:b.t.id}});const saved=await adminSave(a.admin,{type:'business',name:a.t.name,color:a.t.color,currency:a.t.currency,logo:null,menuAccent:'#FF7800',menuWelcome:'Bienvenido a nuestra mesa',menuFeatured:false});assert(saved);const current=await db.tenant.findUniqueOrThrow({where:{id:a.t.id}});assert.equal(current.menuAccent,'#FF7800');assert.equal(current.menuWelcome,'Bienvenido a nuestra mesa');assert.equal(current.menuFeatured,false);await adminSave(a.admin,{type:'business',name:a.t.name,color:a.t.color,currency:a.t.currency,logo:null});assert.equal((await db.tenant.findUniqueOrThrow({where:{id:a.t.id}})).menuFeatured,false);assert.deepEqual(await db.tenant.findUniqueOrThrow({where:{id:b.t.id}}),before);await assert.rejects(()=>adminSave(a.kitchen,{type:'business',name:a.t.name,color:a.t.color,currency:a.t.currency,logo:null,menuFeatured:true}),/denegado/);});
+
+test('venta sugerida: relaciones por negocio, atribución histórica, cobro y anulación',async()=>{
+    const f=await setup(),other=await setup();
+    const edit={type:'product',id:f.p.id,categoryId:f.c.id,name:f.p.name,description:'',price:f.p.price,available:true,photos:[],video:null};
+    await assert.rejects(()=>adminSave(f.admin,{...edit,recommendationIds:[other.q.id]}),/no pertenece/);
+    await assert.rejects(()=>adminSave(f.admin,{...edit,recommendationIds:[f.p.id]}),/mismo producto/);
+    await adminSave(f.admin,{...edit,recommendationIds:[f.q.id]});
+    const payload={...tableOrder(f,f.p.id),items:[item(f.p.id),{...item(f.q.id),suggestedBy:f.p.id}]};
+    const order=await createOrder(f.t.id,payload);
+    assert.deepEqual(await createOrder(f.t.id,payload),order);
+    const direct=await createOrder(f.t.id,{requestKey:randomUUID(),mode:'TAKEOUT',alias:'Directo',items:[{...item(f.q.id),suggestedBy:f.p.id}]});
+    const directItem=await db.orderItem.findFirstOrThrow({where:{order:{tenantId:f.t.id,folio:direct.folio}}});
+    assert.equal(directItem.suggestedBy,null);
+    const stored=await db.orderItem.findFirstOrThrow({where:{order:{tenantId:f.t.id,folio:order.folio},productId:f.q.id}});
+    assert.equal(stored.suggestedBy,f.p.id);
+    const from=new Date(0),to=new Date(Date.now()+60000);
+    assert.deepEqual(await suggestedSales(f.admin,from,to),[]);
+    await adminSave(f.admin,{type:'product',id:f.q.id,categoryId:f.c.id,name:f.q.name,description:'',price:99900,available:true,photos:[],video:null});
+    await adminSave(f.admin,{...edit,recommendationIds:[]});
+    await finish(f.kitchen);await openShift(f.cash,0);
+    const account=(await accounts(f.cash)).find(a=>a.orders.some(o=>o.folio===order.folio));assert(account);
+    const payment=await pay(f.cash,{accountId:account.id,method:'CARD',expectedTotal:24500});
+    assert.deepEqual(await suggestedSales(f.admin,from,to),[{currency:'MXN',total:12500,units:1,accounts:1}]);
+    assert.deepEqual(await suggestedSales(other.admin,from,to),[]);
+    await assert.rejects(()=>suggestedSales(f.kitchen,from,to),/denegado/);
+    await cancel(f.admin,'payment',payment.id,'Anulación de prueba');
+    assert.deepEqual(await suggestedSales(f.admin,from,to),[]);
+});

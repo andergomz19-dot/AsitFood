@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../../lib/db';
 import { hashPassword } from '../../lib/password';
 async function login(page: Page, slug: string, email: string) { await page.goto('/login'); await page.getByLabel('Identificador del negocio').fill(slug); await page.getByLabel('Correo electrónico').fill(email); await page.getByLabel('Contraseña').fill('TestGastro2026!'); await page.getByRole('button', { name: 'Entrar', exact: true }).click(); await expect(page).toHaveURL(/\/panel/); }
-test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, baseURL }) => { const slug = `e2e-${randomUUID().slice(0, 8)}`; const t = await db.tenant.create({ data: { slug, name: 'Restaurante prueba', tables: { create: { name: 'Mesa 01' } }, users: { create: [{ name: 'Cocina', email: 'cocina@test.test', passwordHash: hashPassword('TestGastro2026!'), role: 'KITCHEN' }, { name: 'Caja', email: 'caja@test.test', passwordHash: hashPassword('TestGastro2026!'), role: 'CASHIER' }] } }, include: { tables: true } }); const c = await db.category.create({ data: { tenantId: t.id, name: 'Platos' } }); await db.product.createMany({ data: [{ tenantId: t.id, categoryId: c.id, name: 'Plato A', price: 12000, photos: ['/brand/asit-food-icon.webp'] }, { tenantId: t.id, categoryId: c.id, name: 'Plato B', price: 12500 }] }); const options = test.info().project.use; const customer = await browser.newContext({ baseURL, viewport: options.viewport, isMobile: options.isMobile, hasTouch: options.hasTouch }); const kitchen = await browser.newContext({ baseURL, viewport: options.viewport, isMobile: options.isMobile, hasTouch: options.hasTouch }); const cash = await browser.newContext({ baseURL, viewport: options.viewport, isMobile: options.isMobile, hasTouch: options.hasTouch }); try {
+test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, baseURL }) => { const slug = `e2e-${randomUUID().slice(0, 8)}`; const t = await db.tenant.create({ data: { slug, name: 'Restaurante prueba', tables: { create: { name: 'Mesa 01' } }, users: { create: [{ name: 'Cocina', email: 'cocina@test.test', passwordHash: hashPassword('TestGastro2026!'), role: 'KITCHEN' }, { name: 'Caja', email: 'caja@test.test', passwordHash: hashPassword('TestGastro2026!'), role: 'CASHIER' }] } }, include: { tables: true } }); const c = await db.category.create({ data: { tenantId: t.id, name: 'Platos' } }); await db.product.createMany({ data: [{ tenantId: t.id, categoryId: c.id, name: 'Plato A', price: 12000, photos: ['/brand/asit-food-icon.webp'] }, { tenantId: t.id, categoryId: c.id, name: 'Plato B', price: 12500 }] }); const extra=await db.product.findFirstOrThrow({where:{tenantId:t.id,name:'Plato B'}});await db.product.updateMany({where:{tenantId:t.id,name:'Plato A'},data:{recommendationIds:[extra.id]}}); const options = test.info().project.use; const customer = await browser.newContext({ baseURL, viewport: options.viewport, isMobile: options.isMobile, hasTouch: options.hasTouch }); const kitchen = await browser.newContext({ baseURL, viewport: options.viewport, isMobile: options.isMobile, hasTouch: options.hasTouch }); const cash = await browser.newContext({ baseURL, viewport: options.viewport, isMobile: options.isMobile, hasTouch: options.hasTouch }); try {
     const p = await customer.newPage();
     const k = await kitchen.newPage();
     const x = await cash.newPage();
@@ -26,6 +26,15 @@ test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, 
         await p.locator('article').filter({ hasText: product }).getByRole('button', { name: 'Ver y agregar' }).click();
         await p.getByRole('button', { name: 'Agregar al pedido' }).click();
         await p.getByRole('button', { name: /Mi pedido ·/ }).click();
+        if(product==='Plato A'){
+            const suggested=p.getByRole('region',{name:'Complementa tu pedido'});
+            await expect(suggested).toBeVisible();
+            await suggested.getByRole('button',{name:'Agregar complemento Plato B'}).click();
+            const dialog=p.getByRole('dialog');
+            await expect(dialog.getByRole('button',{name:'Quitar',exact:true})).toHaveCount(2);
+            await dialog.getByRole('button',{name:'Quitar',exact:true}).last().click();
+            await expect(suggested).toBeVisible();
+        }
         await p.getByRole('button', { name: 'Enviar orden' }).click();
         await expect(p.getByText('Tu pedido fue recibido.')).toBeVisible();
         await p.getByRole('button', { name: 'Cerrar ventana' }).click();
