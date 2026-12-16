@@ -27,7 +27,7 @@ test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, 
     await p.getByLabel(/Acepto que el restaurante/).check();
     await p.getByRole('button',{name:'Registrarme',exact:true}).click();
     await expect(p.getByText('0 puntos',{exact:true})).toBeVisible();
-    const visitCode=await p.locator('dialog .notice b').innerText();
+    await expect(p.getByRole('heading',{name:'Registrar mi ticket'})).toBeVisible();
     await p.getByRole('button',{name:'Cerrar ventana'}).click();
 
     await expect(p.getByRole('region',{name:'Especialidades recomendadas'})).toBeVisible();
@@ -80,15 +80,15 @@ test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, 
     await expect(x.getByLabel('Monto recibido')).toHaveValue('245.00');
     await x.getByLabel('Monto recibido').fill('300');
     await expect(x.getByText(/55\.00/)).toBeVisible();
-    await x.getByLabel('Código de visita (opcional)').fill(visitCode);
     await x.getByRole('button', { name: 'Confirmar cobro' }).click();
     await expect(x.getByRole('heading', { name: 'Comprobante de venta' })).toBeVisible();
+    const ticketCode=await x.getByTestId('loyalty-ticket-code').innerText();
     await x.getByRole('button', { name: 'Cerrar ventana' }).click();
     await p.getByRole('button',{name:'Mis puntos',exact:true}).click();
     await p.getByLabel('WhatsApp con código de país').fill('+525500000001');
     await p.getByLabel('Contraseña',{exact:true}).fill('Demo-loyalty-123');
     await p.getByRole('button',{name:'Consultar mis puntos'}).click();
-    await expect(p.getByText('1 puntos',{exact:true})).toBeVisible();
+    await p.getByLabel('Código del ticket').fill(ticketCode);await p.getByRole('button',{name:'Registrar compra',exact:true}).click();await expect(p.getByText('10 puntos',{exact:true})).toBeVisible();
     await p.getByRole('button',{name:'Generar código de canje'}).click();
     const rewardCode=await p.locator('dialog .notice b').innerText();
     await p.getByRole('button',{name:'Cerrar ventana'}).click();

@@ -86,10 +86,10 @@ test('lealtad: visita pagada única, canje y reversión, aislamiento',async()=>{
  await assert.rejects(()=>locked(b.t.id,tx=>profileAction(tx,b.t.id,{...credentials,action:'balance'})),/no disponible/);
  await createOrder(a.t.id,tableOrder(a,a.p.id));await finish(a.kitchen);await openShift(a.cash,0);
  const account=(await accounts(a.cash))[0];const payment=await pay(a.cash,{accountId:account.id,method:'CARD',loyaltyCode:p.code});
- assert.equal((await run('balance')).points,1);await assert.rejects(()=>pay(a.cash,{accountId:account.id,method:'CARD',loyaltyCode:p.code}),/cerrada/);
+ assert.equal((await run('balance')).points,5);await assert.rejects(()=>pay(a.cash,{accountId:account.id,method:'CARD',loyaltyCode:p.code}),/cerrada/);
  const r=await run('redeem');assert(r.code);const code=r.code;
  const attempts=await Promise.allSettled([locked(a.t.id,tx=>redeem(tx,a.t.id,code,a.cash.id),a.cash),locked(a.t.id,tx=>redeem(tx,a.t.id,code,a.cash.id),a.cash)]);
- assert.equal(attempts.filter(x=>x.status==='fulfilled').length,1);assert.equal((await run('balance')).points,0);
+ assert.equal(attempts.filter(x=>x.status==='fulfilled').length,1);assert.equal((await run('balance')).points,4);
  const report=await businessMetrics(a.admin,new Date(0),new Date(Date.now()+60000));assert.equal(report.currencies[0].total,12000);
  await cancel(a.admin,'payment',payment.id,'Anulación de prueba');assert.equal((await run('balance')).points,-1);assert.equal((await loyaltySummary(a.t.id)).redeemed,1);
  assert.equal((await businessMetrics(a.admin,new Date(0),new Date(Date.now()+60000))).currencies.length,0);
@@ -224,4 +224,18 @@ test('impresion termica: dos destinos, transaccion, idempotencia, aislamiento y 
  const pos=await agentRequest(p.token,{action:'claim'});assert(pos.job);assert.match(pos.job.text,/TOTAL: MXN 120.00/);assert.match(pos.job.text,/Cambio: MXN 30.00/);assert.equal(pos.job.paper,58);
  await agentRequest(p.token,{action:'ack',id:pos.job.id,claimId:pos.job.claimId,ok:true});assert.equal((await agentRequest(p.token,{action:'claim'})).job,null);
  await assert.rejects(()=>printingChange(a.kitchen,{action:'retry',id:pos.job!.id,confirm:true}),/denegado/);
+});
+
+test('lealtad por ticket: cinco puntos por cada cien, un uso, aislamiento y anulacion',async()=>{
+ const a=await setup(),b=await setup();await db.tenant.updateMany({where:{id:{in:[a.t.id,b.t.id]}},data:{loyaltyEnabled:true}});
+ const credentials={phone:'+525500000009',password:'Prueba-segura-ticket-123'};
+ const run=(tenantId:string,action:string,extra:object={})=>locked(tenantId,tx=>profileAction(tx,tenantId,{...credentials,action,...extra}));
+ await run(a.t.id,'register',{name:'Cliente A',consent:true});await run(b.t.id,'register',{name:'Cliente B',consent:true});
+ await printingChange(a.admin,{action:'save',settings:{POS:{enabled:true},KITCHEN:{enabled:false}}});
+ await createOrder(a.t.id,tableOrder(a,a.p.id));await finish(a.kitchen);await openShift(a.cash,0);
+ const account=(await accounts(a.cash))[0];const p=await pay(a.cash,{accountId:account.id,method:'CARD'});assert(p.loyaltyTicketCode);assert.equal(p.loyaltyTicketPoints,5);
+ const job=await db.printJob.findFirstOrThrow({where:{tenantId:a.t.id,sourceId:p.id,channel:'POS'}});assert(job.text.includes(p.loyaltyTicketCode));
+ await assert.rejects(()=>run(b.t.id,'claim',{ticketCode:p.loyaltyTicketCode}),/inválido/);
+ const results=await Promise.allSettled([run(a.t.id,'claim',{ticketCode:p.loyaltyTicketCode}),run(a.t.id,'claim',{ticketCode:p.loyaltyTicketCode})]);assert.equal(results.filter(x=>x.status==='fulfilled').length,1);assert.equal((await run(a.t.id,'balance')).points,5);
+ await cancel(a.admin,'payment',p.id,'Anulación de prueba');assert.equal((await run(a.t.id,'balance')).points,0);await assert.rejects(()=>run(a.t.id,'claim',{ticketCode:p.loyaltyTicketCode}),/inválido/);
 });

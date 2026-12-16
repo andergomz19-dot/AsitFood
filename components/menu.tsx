@@ -136,11 +136,11 @@ export function Menu({ slug, tableToken }: {
     function openProduct(p: Product) { setDetail(p); setQuantity(1); setNote(''); }
     return <main className="food-menu" style={{ '--accent': accent, '--accent-ink': accentInk(accent), '--food-brand': brand } as CSSProperties}>
       <header id="menu-inicio" className="food-hero" style={cover ? { backgroundImage: 'linear-gradient(100deg, rgba(8,8,8,.94), rgba(8,8,8,.65)), url(' + JSON.stringify(cover) + ')' } : undefined}>
-        <div className="food-hero-top"><span className="food-location">{menu.table?.name || 'Para llevar'}</span><button className="food-cart-top" aria-label="Abrir carrito" onClick={() => setCartOpen(true)}>🛒 <span>{count}</span></button></div>
+        <div className="food-hero-top"><span className="food-location">{menu.table?.name || 'Para llevar'}</span>{menu.business.loyaltyEnabled&&<button className="food-profile-top" onClick={()=>setLoyaltyOpen(true)}>Mi perfil</button>}<button className="food-cart-top" aria-label="Abrir carrito" onClick={() => setCartOpen(true)}>🛒 <span>{count}</span></button></div>
         <div className="food-identity">{menu.business.logo && <img src={menu.business.logo} alt={menu.business.name} className="food-logo" decoding="async"/>}<h1>{menu.business.name}</h1>{menu.business.menuWelcome && <p>{menu.business.menuWelcome}</p>}</div>
       </header>
-      {menu.business.loyaltyEnabled&&<section className="loyalty-banner"><div><strong>Club de lealtad</strong><p>Tu próxima visita puede tener premio.</p></div><button className="primary" onClick={()=>setLoyaltyOpen(true)}>Mis puntos</button></section>}
-      {loyaltyOpen&&<Loyalty slug={slug} close={()=>setLoyaltyOpen(false)}/>}
+      {menu.business.loyaltyEnabled&&<section className="loyalty-banner"><div><strong>Club de lealtad</strong><p>Gana 5 puntos por cada 100 {menu.business.currency} de consumo.</p></div><button className="primary" onClick={()=>setLoyaltyOpen(true)}>Mis puntos</button></section>}
+      {loyaltyOpen&&<Loyalty slug={slug} currency={menu.business.currency} close={()=>setLoyaltyOpen(false)}/>}
       <div className="food-sticky">
         <label className="food-search"><span aria-hidden="true">⌕</span><input aria-label="Buscar platillo" type="search" placeholder="Buscar platillo..." value={query} onChange={e=>setQuery(e.target.value)}/></label>
         <nav className="food-categories" aria-label="Categorías del menú"><button className={!category ? 'active' : 'secondary'} aria-pressed={!category} onClick={() => setCategory('')}>Todo</button>{menu.categories.map(c=><button key={c.id} className={category === c.id ? 'active' : 'secondary'} aria-pressed={category === c.id} onClick={()=>setCategory(c.id)}>{c.name}</button>)}</nav>

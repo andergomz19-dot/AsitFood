@@ -99,6 +99,8 @@ export type Payment = {
     currency: string;
     createdAt: string;
     voidedAt: string | null;
+    loyaltyTicketCode?:string|null;
+    loyaltyTicketPoints?:number;
     account: {
         reference: string;
         delivery?:{fee:number}|null;

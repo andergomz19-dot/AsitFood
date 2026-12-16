@@ -215,6 +215,8 @@ model Payment {
   currency String
   createdAt DateTime @default(now())
   voidedAt DateTime?
+  loyaltyTicketCode String? @unique
+  loyaltyTicketPoints Int @default(0)
   @@index([tenantId,createdAt])
 }
 model Audit {

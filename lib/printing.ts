@@ -40,6 +40,6 @@ export async function thermalReceipt(a:Actor,id:string){
  requireThat(p,'Comprobante no encontrado',404);
  const existing=await db.printJob.findUnique({where:{tenantId_channel_sourceId:{tenantId:a.tenantId,channel:'POS',sourceId:p.id}}});
  const profile=printSettingsSchema.parse(p.tenant.printSettings).POS;
- const text=existing?.text||ticketText('POS',profile,{business:p.tenant.name,reference:p.account.reference,folios:p.account.orders.map(o=>o.folio),date:p.createdAt,currency:p.currency,items:p.account.orders.flatMap(o=>o.items),fee:p.account.delivery?.fee,total:p.total,method:p.method,received:p.received,change:p.change,cashier:p.user.name});
+ const text=existing?.text||ticketText('POS',profile,{business:p.tenant.name,reference:p.account.reference,folios:p.account.orders.map(o=>o.folio),date:p.createdAt,currency:p.currency,items:p.account.orders.flatMap(o=>o.items),fee:p.account.delivery?.fee,total:p.total,method:p.method,received:p.received,change:p.change,cashier:p.user.name,loyaltyTicketCode:p.loyaltyTicketCode,loyaltyTicketPoints:p.loyaltyTicketPoints});
  return {text:(p.voidedAt?'*** COBRO ANULADO ***\n':'')+text,paper:existing?.paper||profile.paper,queued:!!existing};
 }
