@@ -9,6 +9,7 @@ test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, 
     const x = await cash.newPage();
     await login(k, slug, 'cocina@test.test');
     await expect(k.getByRole('region',{name:'Indicadores de cocina'})).toBeVisible();
+    const tools=k.getByRole('button',{name:'Indicadores y filtros'});if(await tools.isVisible())await tools.click();
     await k.getByRole('button',{name:'Solo retrasadas'}).click();
     await expect(k.getByRole('button',{name:'Solo retrasadas'})).toHaveAttribute('aria-pressed','true');
     await k.getByRole('button',{name:'Solo retrasadas'}).click();
@@ -19,7 +20,7 @@ test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, 
     await expect(x.getByLabel('Mesa o para llevar')).toHaveValue(t.tables[0].qrToken);
     await x.getByRole('button',{name:'Cerrar ventana'}).click();
     await p.goto(`/m/${slug}?table=${t.tables[0].qrToken}`);
-    await p.getByRole('button',{name:'Mis puntos',exact:true}).click();
+    await p.getByRole('button',{name:'Mi perfil',exact:true}).click();
     await p.getByRole('button',{name:'Crear perfil',exact:true}).click();
     await p.getByLabel('Nombre',{exact:true}).fill('Cliente prueba');
     await p.getByLabel('WhatsApp con código de país').fill('+525500000001');
@@ -75,6 +76,8 @@ test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, 
     await expect(x.getByRole('button', { name: /Lista para cobrar.*Mesa 01/ })).toBeVisible({ timeout: 15000 });
     await x.getByRole('button', { name: /Lista para cobrar.*Mesa 01/ }).click();
     await expect(x.getByRole('complementary',{name:'Cobro de cuenta'})).toBeVisible();
+    if((options.viewport?.width||1000)<700){await expect(x.getByRole('region',{name:'Tablero de mesas'})).toBeHidden();await expect(x.getByRole('button',{name:'Volver a cuentas'})).toBeVisible();}
+    expect(await x.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();
     await expect(x.getByRole('dialog')).toHaveCount(0);
     await x.getByRole('button',{name:'Importe exacto'}).click();
     await expect(x.getByLabel('Monto recibido')).toHaveValue('245.00');
@@ -97,6 +100,7 @@ test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, 
     await x.getByRole('button',{name:'Confirmar canje'}).click();
     await expect(x.getByText(/Entregar: Postre de la casa/)).toBeVisible();
     await x.getByRole('button',{name:'Cerrar ventana'}).click();
+    const manage=x.getByRole('button',{name:'Administrar turno'});if(await manage.isVisible())await manage.click();
     await x.getByLabel('Efectivo contado').fill('345');
     await x.getByRole('button', { name: 'Cerrar turno' }).click();
     await expect(x.getByRole('heading', { name: 'Cierre de caja' })).toBeVisible();
@@ -111,12 +115,12 @@ finally {
 test('QR real, pedido para llevar con respuesta perdida y aislamiento HTTP', async ({ browser, baseURL }) => { const slug = `e2e-${randomUUID().slice(0, 8)}`, otherSlug = `e2e-${randomUUID().slice(0, 8)}`; const make = async (s: string) => db.tenant.create({ data: { slug: s, name: s, users: { create: { name: 'Admin', email: 'admin@test.test', passwordHash: hashPassword('TestGastro2026!'), role: 'ADMIN' } }, tables: { create: { name: 'Mesa 01' } } }, include: { tables: true } }); const t = await make(slug), other = await make(otherSlug); const c = await db.category.create({ data: { tenantId: t.id, name: 'Platos' } }); await db.product.create({ data: { tenantId: t.id, categoryId: c.id, name: 'Taco', price: 6500 } }); const o = test.info().project.use; const customer = await browser.newContext({ baseURL, viewport: o.viewport, isMobile: o.isMobile, hasTouch: o.hasTouch }); const staff = await browser.newContext({ baseURL, viewport: o.viewport, isMobile: o.isMobile, hasTouch: o.hasTouch }); try {
     const p = await customer.newPage(), a = await staff.newPage();
     await login(a, slug, 'admin@test.test');
-    await a.getByRole('button',{name:'Inicio guiado',exact:true}).click();
+    if(await a.getByLabel('Sección del negocio').isVisible())await a.getByLabel('Sección del negocio').selectOption('onboarding');else await a.getByRole('button',{name:'Inicio guiado',exact:true}).click();
     await expect(a.getByRole('heading',{name:'Tu restaurante, paso a paso'})).toBeVisible();
     await a.getByRole('button',{name:'Confirmar paso revisado'}).click();
     await expect(a.getByText('1/7',{exact:true})).toBeVisible();
     await a.reload();
-    await a.getByRole('button',{name:'Inicio guiado',exact:true}).click();
+    if(await a.getByLabel('Sección del negocio').isVisible())await a.getByLabel('Sección del negocio').selectOption('onboarding');else await a.getByRole('button',{name:'Inicio guiado',exact:true}).click();
     await expect(a.getByText('1/7',{exact:true})).toBeVisible();
     await expect(a.getByRole('heading',{name:'Crea tu menú',exact:true})).toBeVisible();
     expect((await a.request.get('/api/master/control')).status()).toBe(403);
@@ -144,7 +148,7 @@ test('QR real, pedido para llevar con respuesta perdida y aislamiento HTTP', asy
     expect((await p.request.get(`/api/public/${slug}/status/${rows[0].statusToken}`)).ok()).toBeTruthy();
     await a.route('**/api/admin/menu-import',route=>route.fulfill({json:{configured:true,currency:'MXN'}}));
     await a.route('**/api/admin/menu-import/analyze',route=>route.fulfill({json:{currency:'MXN',warnings:[],items:[{category:'Tacos',name:'Pastor IA',description:'',price:2500,warning:''},{category:'Tacos',name:'Bistec IA',description:'',price:null,warning:'Precio ilegible'}]}}));
-    await a.getByRole('button',{name:'Importar con IA'}).click();
+    if(await a.getByLabel('Sección del negocio').isVisible())await a.getByLabel('Sección del negocio').selectOption('import');else await a.getByRole('button',{name:'Importar con IA'}).click();
     await a.getByLabel('Foto de tu menú').setInputFiles({name:'carta.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1sAAAAASUVORK5CYII=','base64')});
     await a.getByRole('button',{name:'Analizar foto con IA'}).click();
     await expect(a.getByLabel('Platillo',{exact:true}).first()).toHaveValue('Pastor IA');
