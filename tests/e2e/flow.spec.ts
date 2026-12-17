@@ -8,11 +8,22 @@ test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, 
     const k = await kitchen.newPage();
     const x = await cash.newPage();
     await login(k, slug, 'cocina@test.test');
-    await expect(k.getByRole('region',{name:'Indicadores de cocina'})).toBeVisible();
-    const tools=k.getByRole('button',{name:'Indicadores y filtros'});if(await tools.isVisible())await tools.click();
+    const tools=k.getByRole('button',{name:'Indicadores y filtros'});
+    const indicators=k.getByRole('region',{name:'Indicadores de cocina'});
+    if(await tools.isVisible()){
+        await expect(tools).toHaveAttribute('aria-expanded','false');
+        await expect(indicators).toBeHidden();
+        await tools.click();
+        await expect(tools).toHaveAttribute('aria-expanded','true');
+    }
+    await expect(indicators).toBeVisible();
     await k.getByRole('button',{name:'Solo retrasadas'}).click();
     await expect(k.getByRole('button',{name:'Solo retrasadas'})).toHaveAttribute('aria-pressed','true');
     await k.getByRole('button',{name:'Solo retrasadas'}).click();
+    if(await k.getByRole('button',{name:'Ocultar indicadores y filtros'}).isVisible()){
+        await k.getByRole('button',{name:'Ocultar indicadores y filtros'}).click();
+        await expect(indicators).toBeHidden();
+    }
     await login(x, slug, 'caja@test.test');
     const board=x.getByRole('region',{name:'Tablero de mesas'});
     await expect(board.getByRole('button',{name:/Libre.*Mesa 01/})).toBeVisible();
@@ -87,7 +98,7 @@ test('QR móvil/tableta, dos rondas, cocina, cobro y cierre', async ({ browser, 
     await expect(x.getByRole('heading', { name: 'Comprobante de venta' })).toBeVisible();
     const ticketCode=await x.getByTestId('loyalty-ticket-code').innerText();
     await x.getByRole('button', { name: 'Cerrar ventana' }).click();
-    await p.getByRole('button',{name:'Mis puntos',exact:true}).click();
+    await p.getByRole('navigation',{name:'Navegación del menú'}).getByRole('button',{name:'Perfil',exact:true}).click();
     await p.getByLabel('WhatsApp con código de país').fill('+525500000001');
     await p.getByLabel('Contraseña',{exact:true}).fill('Demo-loyalty-123');
     await p.getByRole('button',{name:'Consultar mis puntos'}).click();
