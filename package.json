@@ -18,6 +18,7 @@
     "master:create": "node --env-file-if-exists=.env --import tsx scripts/create-master.ts",
     "tenant:create": "node --env-file-if-exists=.env --import tsx scripts/create-tenant.ts",
     "test:unit": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/money.test.ts",
+    "test:ai-models": "node --import tsx --test tests/openai-models.test.ts",
     "test:integration": "node --env-file-if-exists=.env --import tsx --test tests/integration.test.ts",
     "test:e2e": "node --env-file-if-exists=.env ./node_modules/@playwright/test/cli.js test",
     "storage:init": "node --env-file-if-exists=.env --import tsx scripts/init-storage.ts"
