@@ -1,0 +1,428 @@
+[
+  {
+    "name": "Americano · Mediano",
+    "before": "",
+    "description": "Café negro de cuerpo ligero y aroma tostado.",
+    "photo": "/la-central/1.webp"
+  },
+  {
+    "name": "Americano · Grande",
+    "before": "",
+    "description": "Café negro de cuerpo ligero y aroma tostado.",
+    "photo": "/la-central/1.webp"
+  },
+  {
+    "name": "Capuchino · Mediano",
+    "before": "",
+    "description": "Café con leche y una capa generosa de espuma.",
+    "photo": "/la-central/2.webp"
+  },
+  {
+    "name": "Capuchino · Grande",
+    "before": "",
+    "description": "Café con leche y una capa generosa de espuma.",
+    "photo": "/la-central/2.webp"
+  },
+  {
+    "name": "Latte · Mediano",
+    "before": "",
+    "description": "Café con leche de textura suave y cremosa.",
+    "photo": "/la-central/3.webp"
+  },
+  {
+    "name": "Latte · Grande",
+    "before": "",
+    "description": "Café con leche de textura suave y cremosa.",
+    "photo": "/la-central/3.webp"
+  },
+  {
+    "name": "Mocaccino · Mediano",
+    "before": "",
+    "description": "Café y chocolate en una bebida caliente y cremosa.",
+    "photo": "/la-central/4.webp"
+  },
+  {
+    "name": "Mocaccino · Grande",
+    "before": "",
+    "description": "Café y chocolate en una bebida caliente y cremosa.",
+    "photo": "/la-central/4.webp"
+  },
+  {
+    "name": "Chocolate · Mediano",
+    "before": "",
+    "description": "Chocolate caliente de sabor dulce y redondo.",
+    "photo": "/la-central/5.webp"
+  },
+  {
+    "name": "Chocolate · Grande",
+    "before": "",
+    "description": "Chocolate caliente de sabor dulce y redondo.",
+    "photo": "/la-central/5.webp"
+  },
+  {
+    "name": "Chocolate con bombones · Mediano",
+    "before": "",
+    "description": "Chocolate caliente con bombones que se derriten en la taza.",
+    "photo": "/la-central/6.webp"
+  },
+  {
+    "name": "Chocolate con bombones · Grande",
+    "before": "",
+    "description": "Chocolate caliente con bombones que se derriten en la taza.",
+    "photo": "/la-central/6.webp"
+  },
+  {
+    "name": "Chocolate Turín o Turín semiamargo · Mediano",
+    "before": "",
+    "description": "Elige entre el chocolate Turín clásico y el semiamargo.",
+    "photo": "/la-central/7.webp"
+  },
+  {
+    "name": "Chocolate Turín o Turín semiamargo · Grande",
+    "before": "",
+    "description": "Elige entre el chocolate Turín clásico y el semiamargo.",
+    "photo": "/la-central/7.webp"
+  },
+  {
+    "name": "Latte vienés · Mediano",
+    "before": "",
+    "description": "Café con leche al estilo vienés, de textura cremosa.",
+    "photo": "/la-central/8.webp"
+  },
+  {
+    "name": "Latte vienés · Grande",
+    "before": "",
+    "description": "Café con leche al estilo vienés, de textura cremosa.",
+    "photo": "/la-central/8.webp"
+  },
+  {
+    "name": "Chai · Mediano",
+    "before": "",
+    "description": "Bebida caliente con notas de té y especias.",
+    "photo": "/la-central/9.webp"
+  },
+  {
+    "name": "Chai · Grande",
+    "before": "",
+    "description": "Bebida caliente con notas de té y especias.",
+    "photo": "/la-central/9.webp"
+  },
+  {
+    "name": "Matcha · Mediano",
+    "before": "",
+    "description": "Té verde molido con un sabor vegetal delicado.",
+    "photo": "/la-central/10.webp"
+  },
+  {
+    "name": "Matcha · Grande",
+    "before": "",
+    "description": "Té verde molido con un sabor vegetal delicado.",
+    "photo": "/la-central/10.webp"
+  },
+  {
+    "name": "Taro · Mediano",
+    "before": "",
+    "description": "Bebida de taro de sabor suave y ligeramente dulce.",
+    "photo": "/la-central/11.webp"
+  },
+  {
+    "name": "Taro · Grande",
+    "before": "",
+    "description": "Bebida de taro de sabor suave y ligeramente dulce.",
+    "photo": "/la-central/11.webp"
+  },
+  {
+    "name": "Tisana · Mediano",
+    "before": "",
+    "description": "Infusión caliente y aromática.",
+    "photo": "/la-central/12.webp"
+  },
+  {
+    "name": "Tisana · Grande",
+    "before": "",
+    "description": "Infusión caliente y aromática.",
+    "photo": "/la-central/12.webp"
+  },
+  {
+    "name": "Espresso · Grande",
+    "before": "",
+    "description": "Café corto y concentrado.",
+    "photo": "/la-central/13.webp"
+  },
+  {
+    "name": "Espresso cortado · Grande",
+    "before": "",
+    "description": "Espresso con un toque de leche.",
+    "photo": "/la-central/14.webp"
+  },
+  {
+    "name": "Espresso doble · Grande",
+    "before": "",
+    "description": "Doble porción de espresso de sabor intenso.",
+    "photo": "/la-central/15.webp"
+  },
+  {
+    "name": "Capuchino frío · Mediano",
+    "before": "",
+    "description": "Café frío con leche y espuma.",
+    "photo": "/la-central/16.webp"
+  },
+  {
+    "name": "Capuchino frío · Grande",
+    "before": "",
+    "description": "Café frío con leche y espuma.",
+    "photo": "/la-central/16.webp"
+  },
+  {
+    "name": "Frappuccino · Mediano",
+    "before": "",
+    "description": "Café con hielo triturado y textura cremosa.",
+    "photo": "/la-central/17.webp"
+  },
+  {
+    "name": "Frappuccino · Grande",
+    "before": "",
+    "description": "Café con hielo triturado y textura cremosa.",
+    "photo": "/la-central/17.webp"
+  },
+  {
+    "name": "Frappé Oreo · Mediano",
+    "before": "",
+    "description": "Frappé con el sabor a cacao y crema de las galletas Oreo.",
+    "photo": "/la-central/18.webp"
+  },
+  {
+    "name": "Frappé Oreo · Grande",
+    "before": "",
+    "description": "Frappé con el sabor a cacao y crema de las galletas Oreo.",
+    "photo": "/la-central/18.webp"
+  },
+  {
+    "name": "Frappé Nutella · Mediano",
+    "before": "",
+    "description": "Bebida helada de chocolate y avellana con Nutella.",
+    "photo": "/la-central/19.webp"
+  },
+  {
+    "name": "Frappé Nutella · Grande",
+    "before": "",
+    "description": "Bebida helada de chocolate y avellana con Nutella.",
+    "photo": "/la-central/19.webp"
+  },
+  {
+    "name": "Frappé Chocoreta · Mediano",
+    "before": "",
+    "description": "Frappé de chocolate con un toque fresco de menta.",
+    "photo": "/la-central/20.webp"
+  },
+  {
+    "name": "Frappé Chocoreta · Grande",
+    "before": "",
+    "description": "Frappé de chocolate con un toque fresco de menta.",
+    "photo": "/la-central/20.webp"
+  },
+  {
+    "name": "Frappé moka · Mediano",
+    "before": "",
+    "description": "Café y chocolate en una mezcla de hielo triturado.",
+    "photo": "/la-central/21.webp"
+  },
+  {
+    "name": "Frappé moka · Grande",
+    "before": "",
+    "description": "Café y chocolate en una mezcla de hielo triturado.",
+    "photo": "/la-central/21.webp"
+  },
+  {
+    "name": "Frappé cajeta · Mediano",
+    "before": "",
+    "description": "Frappé con el dulzor acaramelado de la cajeta.",
+    "photo": "/la-central/22.webp"
+  },
+  {
+    "name": "Frappé cajeta · Grande",
+    "before": "",
+    "description": "Frappé con el dulzor acaramelado de la cajeta.",
+    "photo": "/la-central/22.webp"
+  },
+  {
+    "name": "Frappé Gansito · Mediano",
+    "before": "",
+    "description": "Frappé inspirado en el pastelito de chocolate y fresa.",
+    "photo": "/la-central/23.webp"
+  },
+  {
+    "name": "Frappé Gansito · Grande",
+    "before": "",
+    "description": "Frappé inspirado en el pastelito de chocolate y fresa.",
+    "photo": "/la-central/23.webp"
+  },
+  {
+    "name": "Chai frío o frappé · Mediano",
+    "before": "",
+    "description": "Chai especiado, frío o con hielo triturado.",
+    "photo": "/la-central/24.webp"
+  },
+  {
+    "name": "Chai frío o frappé · Grande",
+    "before": "",
+    "description": "Chai especiado, frío o con hielo triturado.",
+    "photo": "/la-central/24.webp"
+  },
+  {
+    "name": "Matcha frío o frappé · Mediano",
+    "before": "",
+    "description": "Té verde matcha, frío o con hielo triturado.",
+    "photo": "/la-central/25.webp"
+  },
+  {
+    "name": "Matcha frío o frappé · Grande",
+    "before": "",
+    "description": "Té verde matcha, frío o con hielo triturado.",
+    "photo": "/la-central/25.webp"
+  },
+  {
+    "name": "Matcha raspberry · Mediano",
+    "before": "",
+    "description": "Matcha con el toque ácido y dulce de la frambuesa.",
+    "photo": "/la-central/26.webp"
+  },
+  {
+    "name": "Matcha raspberry · Grande",
+    "before": "",
+    "description": "Matcha con el toque ácido y dulce de la frambuesa.",
+    "photo": "/la-central/26.webp"
+  },
+  {
+    "name": "Taro frío o frappé · Mediano",
+    "before": "",
+    "description": "Taro de sabor suave, frío o con hielo triturado.",
+    "photo": "/la-central/27.webp"
+  },
+  {
+    "name": "Taro frío o frappé · Grande",
+    "before": "",
+    "description": "Taro de sabor suave, frío o con hielo triturado.",
+    "photo": "/la-central/27.webp"
+  },
+  {
+    "name": "Té frío o frappé · Mediano",
+    "before": "",
+    "description": "Té refrescante, frío o con hielo triturado.",
+    "photo": "/la-central/28.webp"
+  },
+  {
+    "name": "Té frío o frappé · Grande",
+    "before": "",
+    "description": "Té refrescante, frío o con hielo triturado.",
+    "photo": "/la-central/28.webp"
+  },
+  {
+    "name": "Malteada Cheesecake · Grande",
+    "before": "",
+    "description": "Malteada cremosa con sabor a pastel de queso.",
+    "photo": "/la-central/29.webp"
+  },
+  {
+    "name": "Malteada Matilda · Grande",
+    "before": "",
+    "description": "Malteada de sabor intenso a pastel de chocolate.",
+    "photo": "/la-central/30.webp"
+  },
+  {
+    "name": "Smoothie · Mediano",
+    "before": "Indica el sabor en las notas. Frutos rojos, mora azul, fresa, mango, frambuesa, horchata, cereza, coco, uva y piña.",
+    "description": "Bebida fría de textura espesa y suave. Sabores: Frutos rojos, mora azul, fresa, mango, frambuesa, horchata, cereza, coco, uva y piña.",
+    "photo": "/la-central/31.webp"
+  },
+  {
+    "name": "Smoothie · Grande",
+    "before": "Indica el sabor en las notas. Frutos rojos, mora azul, fresa, mango, frambuesa, horchata, cereza, coco, uva y piña.",
+    "description": "Bebida fría de textura espesa y suave. Sabores: Frutos rojos, mora azul, fresa, mango, frambuesa, horchata, cereza, coco, uva y piña.",
+    "photo": "/la-central/31.webp"
+  },
+  {
+    "name": "Yogur griego · Mediano",
+    "before": "Indica el sabor en las notas. Fresa, frutos rojos, mango, cereza, frambuesa, mora azul, coco, uva, piña y sandía.",
+    "description": "Yogur griego de textura cremosa con el sabor de tu elección. Sabores: Fresa, frutos rojos, mango, cereza, frambuesa, mora azul, coco, uva, piña y sandía.",
+    "photo": "/la-central/32.webp"
+  },
+  {
+    "name": "Yogur griego · Grande",
+    "before": "Indica el sabor en las notas. Fresa, frutos rojos, mango, cereza, frambuesa, mora azul, coco, uva, piña y sandía.",
+    "description": "Yogur griego de textura cremosa con el sabor de tu elección. Sabores: Fresa, frutos rojos, mango, cereza, frambuesa, mora azul, coco, uva, piña y sandía.",
+    "photo": "/la-central/32.webp"
+  },
+  {
+    "name": "Malteada · Mediano",
+    "before": "Indica el sabor en las notas. Fresa, vainilla, chocolate, coco, Oreo, cereza, mazapán y Nutella.",
+    "description": "Malteada cremosa en ocho sabores. Sabores: Fresa, vainilla, chocolate, coco, Oreo, cereza, mazapán y Nutella.",
+    "photo": "/la-central/33.webp"
+  },
+  {
+    "name": "Malteada · Grande",
+    "before": "Indica el sabor en las notas. Fresa, vainilla, chocolate, coco, Oreo, cereza, mazapán y Nutella.",
+    "description": "Malteada cremosa en ocho sabores. Sabores: Fresa, vainilla, chocolate, coco, Oreo, cereza, mazapán y Nutella.",
+    "photo": "/la-central/33.webp"
+  },
+  {
+    "name": "Chamoyada · Mediano",
+    "before": "Indica el sabor en las notas. Frutos rojos, tamarindo, fresa, mora azul, frambuesa, uva, piña, mango, limón rosa, pepino-limón, manzana verde, coco y sandía.",
+    "description": "Bebida helada con chamoy, dulce, ácida y picosita. Sabores: Frutos rojos, tamarindo, fresa, mora azul, frambuesa, uva, piña, mango, limón rosa, pepino-limón, manzana verde, coco y sandía.",
+    "photo": "/la-central/34.webp"
+  },
+  {
+    "name": "Chamoyada · Grande",
+    "before": "Indica el sabor en las notas. Frutos rojos, tamarindo, fresa, mora azul, frambuesa, uva, piña, mango, limón rosa, pepino-limón, manzana verde, coco y sandía.",
+    "description": "Bebida helada con chamoy, dulce, ácida y picosita. Sabores: Frutos rojos, tamarindo, fresa, mora azul, frambuesa, uva, piña, mango, limón rosa, pepino-limón, manzana verde, coco y sandía.",
+    "photo": "/la-central/34.webp"
+  },
+  {
+    "name": "Granizada · Mediano",
+    "before": "Indica el sabor en las notas. Frutos rojos, tamarindo, fresa, manzana verde, cereza, uva, sandía, pepino-limón, mora azul, frambuesa, mango, limón rosa, coco y piña.",
+    "description": "Hielo granizado con el sabor de tu elección. Sabores: Frutos rojos, tamarindo, fresa, manzana verde, cereza, uva, sandía, pepino-limón, mora azul, frambuesa, mango, limón rosa, coco y piña.",
+    "photo": "/la-central/35.webp"
+  },
+  {
+    "name": "Granizada · Grande",
+    "before": "Indica el sabor en las notas. Frutos rojos, tamarindo, fresa, manzana verde, cereza, uva, sandía, pepino-limón, mora azul, frambuesa, mango, limón rosa, coco y piña.",
+    "description": "Hielo granizado con el sabor de tu elección. Sabores: Frutos rojos, tamarindo, fresa, manzana verde, cereza, uva, sandía, pepino-limón, mora azul, frambuesa, mango, limón rosa, coco y piña.",
+    "photo": "/la-central/35.webp"
+  },
+  {
+    "name": "Soda italiana · Mediano",
+    "before": "Indica el sabor en las notas. Cereza, frutos rojos, limón rosa, mora azul, violeta, manzana verde, mango, uva, coco, piña, sandía y fresa.",
+    "description": "Bebida con burbujas y un toque de sabor. Sabores: Cereza, frutos rojos, limón rosa, mora azul, violeta, manzana verde, mango, uva, coco, piña, sandía y fresa.",
+    "photo": "/la-central/36.webp"
+  },
+  {
+    "name": "Soda italiana · Grande",
+    "before": "Indica el sabor en las notas. Cereza, frutos rojos, limón rosa, mora azul, violeta, manzana verde, mango, uva, coco, piña, sandía y fresa.",
+    "description": "Bebida con burbujas y un toque de sabor. Sabores: Cereza, frutos rojos, limón rosa, mora azul, violeta, manzana verde, mango, uva, coco, piña, sandía y fresa.",
+    "photo": "/la-central/36.webp"
+  },
+  {
+    "name": "Iced latte · Mediano",
+    "before": "Indica el sabor en las notas. Chocolate blanco, amaretto, avellana, coco, vainilla, menta, crema irlandesa y caramelo.",
+    "description": "Café frío con leche y el sabor de tu elección. Sabores: Chocolate blanco, amaretto, avellana, coco, vainilla, menta, crema irlandesa y caramelo.",
+    "photo": "/la-central/37.webp"
+  },
+  {
+    "name": "Iced latte · Grande",
+    "before": "Indica el sabor en las notas. Chocolate blanco, amaretto, avellana, coco, vainilla, menta, crema irlandesa y caramelo.",
+    "description": "Café frío con leche y el sabor de tu elección. Sabores: Chocolate blanco, amaretto, avellana, coco, vainilla, menta, crema irlandesa y caramelo.",
+    "photo": "/la-central/37.webp"
+  },
+  {
+    "name": "Shot de café",
+    "before": "",
+    "description": "Añade una dosis de café. Indica en notas para qué bebida.",
+    "photo": "/la-central/38.webp"
+  },
+  {
+    "name": "Sabor extra",
+    "before": "",
+    "description": "Indica en notas el sabor y la bebida a la que quieres agregarlo.",
+    "photo": "/la-central/39.webp"
+  }
+]
