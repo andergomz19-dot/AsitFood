@@ -145,8 +145,16 @@ export async function adminSave(actor: Actor, raw: unknown) {
             }
             case 'product': {
                 requireThat(await tx.category.findFirst({ where: { id: input.categoryId, tenantId } }), 'Categoría no encontrada', 404);
-                await assets([...input.photos, input.video]);
+                const packaged = input.photos.filter(path=>path.startsWith('/la-central/'));
+                if (packaged.length) {
+                    const current = input.id ? await tx.product.findFirst({where:{tenantId,id:input.id},select:{photos:true}}) : null;
+                    requireThat(current && packaged.every(path=>current.photos.includes(path)), 'Imagen ajena al producto',403);
+                }
+                if (input.id?.startsWith('pastry-') && input.available)
+                    requireThat(input.price > 0, 'Define el precio del postre antes de habilitarlo');
+                await assets([...input.photos.filter(path=>!packaged.includes(path)), input.video]);
                 for (const path of input.photos) {
+                    if(packaged.includes(path))continue;
                     requireThat(await tx.asset.findFirst({ where: { tenantId, id: path.split('/').pop(), mime: { startsWith: 'image/' } } }), 'Foto inválida');
                 }
                 if (input.video)

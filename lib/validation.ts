@@ -17,6 +17,6 @@ export const adminInput = z.discriminatedUnion('type', [
     z.object({ type: z.literal('business'), name, color: z.string().regex(/^#[0-9a-fA-F]{6}$/), currency, logo: assetPath.nullable(), menuAccent: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(), menuWelcome: z.string().trim().max(140).optional(), menuFeatured: z.boolean().optional() }),
     z.object({ type: z.literal('category'), id: id.optional(), name, position: z.number().int().min(0).max(999), active: z.boolean() }),
     z.object({ type: z.literal('table'), id: id.optional(), name, active: z.boolean() }),
-    z.object({ type: z.literal('product'), id: id.optional(), categoryId: id, name, description: z.string().trim().max(2000), price: money, available: z.boolean(), photos: z.array(assetPath).max(8), video: assetPath.nullable(), recommendationIds: z.array(id).max(8).optional() }),
+    z.object({ type: z.literal('product'), id: id.optional(), categoryId: id, name, description: z.string().trim().max(2000), price: money, available: z.boolean(), photos: z.array(z.union([assetPath,z.string().regex(/^\/la-central\/(?:[1-9]|[1-3][0-9]|reposteria-[1-7])\.webp$/)])).max(8), video: assetPath.nullable(), recommendationIds: z.array(id).max(8).optional() }),
     z.object({ type: z.literal('user'), id: id.optional(), name, email: z.string().email().max(254).transform(v => v.toLowerCase()), role, active: z.boolean(), password: z.string().min(10).max(128).optional() })
 ]);
