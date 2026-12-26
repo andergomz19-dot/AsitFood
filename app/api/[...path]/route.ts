@@ -1,3 +1,4 @@
+import {inventory,changeInventory} from '@/lib/inventory';
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { ZodError, z } from 'zod';
@@ -67,6 +68,11 @@ async function handle(req: Request, { params }: {
         }
         const a = await actor();
         const tenantId = a.tenantId;
+        if (route==='inventory') {
+            if (!post) return json(await inventory(a, Number(url.searchParams.get('days') || 7)));
+            const input=await req.json();
+            return json(await ops.locked(tenantId, tx=>changeInventory(tx,a,input),a));
+        }
         if(!post&&path[0]==='printing'&&path[1]==='receipt'&&path.length===3)return json(await thermalReceipt(a,id.parse(path[2])));
         if(!post&&route==='printing')return json(await printingStatus(a));
         if(post&&route==='printing'){limit('printing:'+a.id,30,60000);return json(await printingChange(a,await req.json()));}
@@ -192,3 +198,4 @@ async function handle(req: Request, { params }: {
     }
 }
 export { handle as GET, handle as POST };
+

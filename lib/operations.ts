@@ -1,3 +1,4 @@
+import {consumeRecipe} from './inventory';
 import { Prisma, Role } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -63,7 +64,7 @@ export async function createOrder(tenantId: string, raw: unknown, actor?: Actor)
 }
 export async function kitchenOrders(actor: Actor) { permit(actor, ['ADMIN', 'KITCHEN']); return db.order.findMany({ where: { tenantId: actor.tenantId, state: { not: 'CANCELLED' }, account: { tenantId: actor.tenantId, state: 'OPEN' } }, select: { id: true, accountId: true, folio: true, alias: true, state: true, createdAt: true, preparingAt: true, readyAt: true, items: { select: { id: true, name: true, quantity: true, note: true } }, account: { select: { reference: true, mode: true,delivery:{select:{state:true,scheduledAt:true}} } } }, orderBy: { createdAt: 'asc' } }); }
 export async function advanceOrder(actor: Actor, orderId: string, state: 'PREPARING' | 'READY') { permit(actor, ['ADMIN', 'KITCHEN']); return locked(actor.tenantId, async (tx) => { const order = await tx.order.findFirst({ where: { id: orderId, tenantId: actor.tenantId, account: { state: 'OPEN' } } }); requireThat(order, 'Orden no encontrada', 404); if (order.state === state)
-    return { id: order.id, state: order.state }; requireThat((order.state === 'NEW' && state === 'PREPARING') || (order.state === 'PREPARING' && state === 'READY'), 'Transición no permitida', 409); return tx.order.update({ where: { id: order.id }, data: { state, ...(state === 'PREPARING' ? {preparingAt:new Date()} : {readyAt:new Date()}) }, select: { id: true, state: true } }); }, actor); }
+    return { id: order.id, state: order.state }; requireThat((order.state === 'NEW' && state === 'PREPARING') || (order.state === 'PREPARING' && state === 'READY'), 'Transición no permitida', 409); if(state==='READY')await consumeRecipe(tx,actor,order.id,order.folio); return tx.order.update({ where: { id: order.id }, data: { state, ...(state === 'PREPARING' ? {preparingAt:new Date()} : {readyAt:new Date()}) }, select: { id: true, state: true } }); }, actor); }
 export async function kitchenMetrics(actor: Actor) {
     permit(actor,['ADMIN','KITCHEN']);
     const since=new Date(Date.now()-86400000);
@@ -180,3 +181,4 @@ export async function adminSave(actor: Actor, raw: unknown) {
 export async function sales(actor: Actor, from: Date, to: Date) { permit(actor, ['ADMIN']); return db.payment.findMany({ where: { tenantId: actor.tenantId, voidedAt: null, account: { state: 'PAID' }, createdAt: { gte: from, lt: to } }, include: { account: { select: { reference: true } }, user: { select: { name: true } } }, orderBy: { createdAt: 'desc' } }); }
 export async function suggestedSales(actor: Actor, from: Date, to: Date) { permit(actor,['ADMIN']); const rows=await db.payment.findMany({where:{tenantId:actor.tenantId,voidedAt:null,account:{tenantId:actor.tenantId,state:'PAID'},createdAt:{gte:from,lt:to}},select:{currency:true,account:{select:{orders:{where:{tenantId:actor.tenantId,state:'READY'},select:{items:{where:{suggestedBy:{not:null}},select:{name:true,unitPrice:true,quantity:true}}}}}}}}); const totals=new Map<string,{currency:string;total:number;units:number;accounts:number}>(); for(const row of rows){const items=row.account.orders.flatMap(o=>o.items);if(!items.length)continue;const t=totals.get(row.currency) || {currency:row.currency,total:0,units:0,accounts:0};t.total+=items.reduce((n,i)=>n+i.unitPrice*i.quantity,0);t.units+=items.reduce((n,i)=>n+i.quantity,0);t.accounts++;totals.set(row.currency,t);}return [...totals.values()]; }
 export type OrderInput = z.infer<typeof orderInput>;
+

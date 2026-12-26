@@ -32,6 +32,7 @@ enum Method {
   TRANSFER
 }
 model Tenant {
+  supplies Supply[]
   id String @id @default(cuid())
   slug String @unique
   name String
@@ -112,6 +113,7 @@ model Category {
   @@unique([tenantId,name])
 }
 model Product {
+  formula Ingredient[]
   id String @id @default(cuid())
   tenantId String
   tenant Tenant @relation(fields:[tenantId],references:[id])
@@ -361,4 +363,52 @@ model PrintJob {
   updatedAt DateTime @updatedAt
   @@unique([tenantId,channel,sourceId])
   @@index([tenantId,channel,state,createdAt])
+}
+
+
+model Supply {
+  id String @id @default(cuid())
+  tenantId String
+  tenant Tenant @relation(fields:[tenantId],references:[id])
+  name String
+  unit String
+  minimum Decimal? @db.Decimal(18,3)
+  unitCost Decimal? @db.Decimal(18,4)
+  stock Decimal @default(0) @db.Decimal(24,3)
+  openingDay String?
+  openingQty Decimal? @db.Decimal(24,3)
+  version Int @default(0)
+  history SupplyEvent[]
+  recipes Ingredient[]
+  @@unique([tenantId,name])
+}
+model Ingredient {
+  id String @id @default(cuid())
+  tenantId String
+  productId String
+  product Product @relation(fields:[productId],references:[id],onDelete:Cascade)
+  supplyId String
+  supply Supply @relation(fields:[supplyId],references:[id])
+  variant String @default("")
+  qty Decimal @db.Decimal(18,3)
+  @@unique([productId,supplyId,variant])
+  @@index([tenantId,productId])
+}
+model SupplyEvent {
+  id String @id @default(cuid())
+  tenantId String
+  supplyId String
+  supply Supply @relation(fields:[supplyId],references:[id])
+  kind String
+  day String
+  delta Decimal @db.Decimal(24,3)
+  balance Decimal @db.Decimal(24,3)
+  cost Decimal? @db.Decimal(18,4)
+  minimum Decimal? @db.Decimal(18,3)
+  orderId String?
+  detail String
+  operator String
+  at DateTime @default(now())
+  @@unique([supplyId,orderId])
+  @@index([tenantId,day])
 }
